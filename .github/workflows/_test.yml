@@ -44,6 +44,13 @@ jobs:
           uv pip install -r ../datawarehouse/requirements.txt &&
           uv run pytest dbt/macros/udfs/ -vv -m 'not integration'
 
+      # in its own venv: the one above holds the requirements of the postgres image
+      - name: Test pipeline python steps
+        run: |
+          uv venv .venv-steps &&
+          uv pip install --python .venv-steps -r requirements/dev/requirements.txt -e . &&
+          .venv-steps/bin/pytest dags/data_inclusion/pipeline/dags/run_main_pipeline -vv -m 'not integration'
+
   test-api:
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,53 @@
+import json
+import logging
+import shutil
+
+import pytest
+
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import bundle, records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.dedupe_matcher import (
+    DedupeMatcher,
+)
+
+INSTALLED = {"dedupe": "3.0.3", "scikit-learn": "1.9.1"}
+
+
+def test_check_versions_same():
+    bundle.check_versions(recorded=dict(INSTALLED), installed=INSTALLED)
+
+
+@pytest.mark.parametrize("library", bundle.PINNED_LIBRARIES)
+def test_check_versions_mismatch(library):
+    recorded = {**INSTALLED, library: "0.0.1"}
+
+    with pytest.raises(bundle.IncompatibleBundleError, match=library):
+        bundle.check_versions(recorded=recorded, installed=INSTALLED)
+
+
+@pytest.mark.parametrize("library", bundle.PINNED_LIBRARIES)
+def test_check_versions_not_recorded(library, caplog):
+    recorded = {**INSTALLED, library: None}
+
+    with caplog.at_level(logging.WARNING):
+        bundle.check_versions(recorded=recorded, installed=INSTALLED)
+
+    assert [library in message for message in caplog.messages] == [True]
+
+
+def test_load_committed_model():
+    model = bundle.load()
+
+    assert isinstance(model.matcher, DedupeMatcher)
+    assert model.matcher.threshold == model.params["threshold"]
+    assert model.exclusions == records.Exclusions(max_id_length=256, sources=())
+
+
+def test_load_incompatible_model(tmp_path):
+    path = tmp_path / "model"
+    shutil.copytree(bundle.MODEL_PATH, path)
+    metadata = json.loads((path / "metadata.json").read_text())
+    metadata["versions"]["dedupe"] = "0.0.1"
+    (path / "metadata.json").write_text(json.dumps(metadata))
+
+    with pytest.raises(bundle.IncompatibleBundleError):
+        bundle.load(path=path)

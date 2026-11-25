@@ -23,3 +23,11 @@ typer
 urllib3
 xlsxwriter
 xmlschema
+
+# deduplicate
+dedupe
+# btrees 6.5 removed Bucket.byValue, still used by dedupe's canopy index
+btrees<6.5
+dedupe-variable-datetime
+phonenumbers
+unidecode
