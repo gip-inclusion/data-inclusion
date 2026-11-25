@@ -13,6 +13,12 @@ class FakeMatcher:
     def fit(self, *, records, labels):
         raise NotImplementedError
 
+    def score_pairs(self, *, records):
+        raise NotImplementedError
+
+    def cluster_pairs(self, *, pairs, threshold=None):
+        raise NotImplementedError
+
     def predict(self, *, records):
         self.received = records
         return self.clusters
