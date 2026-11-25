@@ -49,7 +49,7 @@ repos:
         entry: uv run --project pipeline --no-sync ruff format --config=pipeline/pyproject.toml
         language: system
         files: ^pipeline
-        types_or: [python,json]
+        types_or: [python]
       - id: pipeline-ruff-check
         name: pipeline|ruff-check
         entry: uv run --project pipeline --no-sync ruff check --config=pipeline/pyproject.toml --fix --fixable=I
