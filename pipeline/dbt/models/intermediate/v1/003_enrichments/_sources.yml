@@ -5,3 +5,20 @@ sources:
     schema: public_intermediate
     tables:
       - name: int__renommages_v1
+      - name: int__resultats_deduplication_v1
+        description: |
+          Structures that have at least one duplicate, with their cluster.
+          Written by the `int__resultats_deduplication_v1` airflow task and replaced on every run.
+          Not used by any model yet: `int__doublons_structures_v1` still comes from `processings.deduplicate`.
+        columns:
+          - name: structure_id
+            data_tests:
+              - not_null
+              - unique
+          - name: cluster_id
+            description: The smallest `structure_id` of the cluster. To be treated as opaque.
+            data_tests:
+              - not_null
+          - name: score
+            data_tests:
+              - not_null
