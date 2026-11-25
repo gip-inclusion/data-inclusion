@@ -6,6 +6,11 @@ import dedupe
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
 
+# dedupe scores pairs in worker processes, one per core of the machine by
+# default. this leaves cores to the rest of the machine, for a small cost:
+# only the scoring is parallel.
+NUM_CORES = 4
+
 
 class DedupeMatcher:
     """Blocking, scoring and clustering by the `dedupe` library, as one unit."""
@@ -33,5 +38,5 @@ class DedupeMatcher:
     @classmethod
     def load(cls, *, path: Path, params: dict[str, Any]) -> Self:
         with path.open("rb") as file:
-            deduper = dedupe.StaticDedupe(file)
+            deduper = dedupe.StaticDedupe(file, num_cores=NUM_CORES)
         return cls(deduper=deduper, threshold=params["threshold"])
