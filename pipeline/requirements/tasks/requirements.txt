@@ -4,6 +4,8 @@ a2wsgi==1.10.10
     # via
     #   -c airflow/constraints.txt
     #   apache-airflow-core
+affinegap==1.12
+    # via dedupe
 aiobotocore==3.10.0
     # via
     #   -c airflow/constraints.txt
@@ -218,6 +220,11 @@ botocore==1.43.117
     #   redshift-connector
     #   s3transfer
     #   sagemaker-studio
+btrees==6.4
+    # via
+    #   -r tasks/requirements.in
+    #   dedupe
+    #   zope-index
 cachelib==0.17.0
     # via
     #   -c airflow/constraints.txt
@@ -233,6 +240,8 @@ cadwyn==8.2.0
     #   -c airflow/constraints.txt
     #   apache-airflow-core
     #   apache-airflow-task-sdk
+categorical-distance==1.9
+    # via dedupe
 certifi==2026.10.23
     # via
     #   -c airflow/constraints.txt
@@ -247,6 +256,7 @@ cffi==2.1.1
     # via
     #   -c airflow/constraints.txt
     #   cryptography
+    #   persistent
     #   pynacl
 charset-normalizer==3.5.2
     # via
@@ -263,6 +273,7 @@ click==8.5.0
 cloudpickle==3.1.1
     # via
     #   -c airflow/constraints.txt
+    #   joblib
     #   mlflow-skinny
 colorama==0.4.6
     # via
@@ -292,6 +303,16 @@ data-inclusion-schema==1.0.9
     # via -r tasks/requirements.in
 databricks-sdk==0.133.0
     # via mlflow-skinny
+datetime-distance==0.1.3
+    # via dedupe-variable-datetime
+dedupe==3.0.3
+    # via
+    #   -r tasks/requirements.in
+    #   dedupe-variable-datetime
+dedupe-levenshtein-search==1.4.5
+    # via dedupe
+dedupe-variable-datetime==2.0.0
+    # via -r tasks/requirements.in
 deprecated==3.0.1
     # via
     #   -c airflow/constraints.txt
@@ -309,6 +330,8 @@ dnspython==2.9.1
     # via
     #   -c airflow/constraints.txt
     #   email-validator
+doublemetaphone==1.2
+    # via dedupe
 elementpath==5.1.4
     # via xmlschema
 email-validator==2.3.0
@@ -393,6 +416,10 @@ fsspec==2026.9.0
     #   universal-pathlib
 furl==2.1.4
     # via -r tasks/requirements.in
+future==1.0.0
+    # via
+    #   -c airflow/constraints.txt
+    #   datetime-distance
 geoalchemy2==0.20.0
     # via -r tasks/requirements.in
 geopandas==1.1.4
@@ -433,6 +460,10 @@ h11==0.16.0
     #   httpcore
     #   httpcore2
     #   uvicorn
+haversine==2.9.0
+    # via dedupe
+highered==0.2.1
+    # via dedupe
 httpcore==1.0.9
     # via
     #   -c airflow/constraints.txt
@@ -511,6 +542,10 @@ jmespath==1.1.0
     #   apache-airflow-providers-fab
     #   boto3
     #   botocore
+joblib==1.6.0
+    # via
+    #   -c airflow/constraints.txt
+    #   scikit-learn
 jsonpath-ng==1.15.0
     # via
     #   -c airflow/constraints.txt
@@ -610,6 +645,10 @@ multidict==7.2.1
     #   aiobotocore
     #   aiohttp
     #   yarl
+narwhals==2.28.0
+    # via
+    #   -c airflow/constraints.txt
+    #   scikit-learn
 natsort==8.4.0
     # via
     #   -c airflow/constraints.txt
@@ -617,10 +656,18 @@ natsort==8.4.0
 numpy==2.5.4
     # via
     #   -c airflow/constraints.txt
+    #   categorical-distance
+    #   dedupe
     #   geopandas
+    #   highered
     #   pandas
+    #   pyhacrf-datamade
+    #   pylbfgs
     #   pyogrio
+    #   scikit-learn
+    #   scipy
     #   shapely
+    #   simplecosine
 openai==2.54.0
     # via
     #   -c airflow/constraints.txt
@@ -735,6 +782,12 @@ pendulum==3.3.0
     #   apache-airflow-core
     #   apache-airflow-task-sdk
     #   data-inclusion-schema
+persistent==6.9
+    # via
+    #   btrees
+    #   zope-index
+phonenumbers==9.0.44
+    # via -r tasks/requirements.in
 pluggy==1.7.0
     # via
     #   -c airflow/constraints.txt
@@ -837,6 +890,8 @@ pygtrie==2.6.2
     #   -c airflow/constraints.txt
     #   apache-airflow-core
     #   apache-airflow-task-sdk
+pyhacrf-datamade==0.2.8
+    # via highered
 pyjwt==2.15.1
     # via
     #   -c airflow/constraints.txt
@@ -844,6 +899,8 @@ pyjwt==2.15.1
     #   apache-airflow-providers-fab
     #   flask-appbuilder
     #   flask-jwt-extended
+pylbfgs==0.2.0.16
+    # via pyhacrf-datamade
 pynacl==1.6.2
     # via
     #   -c airflow/constraints.txt
@@ -867,6 +924,7 @@ python-dateutil==2.9.0.post0
     #   arrow
     #   botocore
     #   croniter
+    #   datetime-distance
     #   flask-appbuilder
     #   pandas
     #   pendulum
@@ -963,6 +1021,14 @@ sagemaker-studio==1.0.28
     # via
     #   -c airflow/constraints.txt
     #   apache-airflow-providers-amazon
+scikit-learn==1.9.1
+    # via
+    #   -c airflow/constraints.txt
+    #   dedupe
+scipy==1.18.1
+    # via
+    #   -c airflow/constraints.txt
+    #   scikit-learn
 scramp==1.4.18
     # via
     #   -c airflow/constraints.txt
@@ -988,6 +1054,8 @@ shellingham==1.5.4
     #   typer
 sib-api-v3-sdk==7.6.0
     # via -r tasks/requirements.in
+simplecosine==1.2
+    # via dedupe
 six==1.17.0
     # via
     #   -c airflow/constraints.txt
@@ -1071,6 +1139,10 @@ text-unidecode==1.3
     # via
     #   -c airflow/constraints.txt
     #   python-slugify
+threadpoolctl==3.7.0
+    # via
+    #   -c airflow/constraints.txt
+    #   scikit-learn
 tiktoken==0.14.0
     # via
     #   -c airflow/constraints.txt
@@ -1133,6 +1205,8 @@ tzdata==2026.6
     #   arrow
     #   pendulum
     #   pyathena
+unidecode==1.4.0
+    # via -r tasks/requirements.in
 universal-pathlib==0.3.10
     # via
     #   -c airflow/constraints.txt
@@ -1214,3 +1288,16 @@ zipp==4.1.2
     # via
     #   -c airflow/constraints.txt
     #   importlib-metadata
+zope-deferredimport==6.1.1
+    # via persistent
+zope-index==8.3
+    # via dedupe
+zope-interface==8.7
+    # via
+    #   -c airflow/constraints.txt
+    #   btrees
+    #   persistent
+    #   zope-index
+    #   zope-proxy
+zope-proxy==7.4
+    # via zope-deferredimport

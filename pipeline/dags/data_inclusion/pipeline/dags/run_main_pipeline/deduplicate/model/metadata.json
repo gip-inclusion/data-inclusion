@@ -1,0 +1,11 @@
+{
+  "note": "Production model as of the migration out of postgres (copy of datawarehouse/deduplicate-model.bin). Provenance unknown: its training dataset, labels and code were not recorded. Fields and predicates in params.json were read back from the model. It was pickled with scikit-learn 1.6.0.",
+  "dataset": null,
+  "labels": null,
+  "git_sha": null,
+  "versions": {
+    "dedupe": null,
+    "scikit-learn": null
+  },
+  "metrics": null
+}

@@ -1,0 +1,56 @@
+import pytest
+
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
+
+
+class FakeMatcher:
+    """Returns the clusters it was given, and keeps the records it received."""
+
+    def __init__(self, *, clusters: list[Cluster]) -> None:
+        self.clusters = clusters
+        self.received = None
+
+    def fit(self, *, records, labels):
+        raise NotImplementedError
+
+    def predict(self, *, records):
+        self.received = records
+        return self.clusters
+
+    def save(self, *, path):
+        raise NotImplementedError
+
+    @classmethod
+    def load(cls, *, path, params):
+        raise NotImplementedError
+
+
+@pytest.fixture
+def fake_matcher_factory():
+    def factory(*, clusters: list[Cluster]) -> FakeMatcher:
+        return FakeMatcher(clusters=clusters)
+
+    return factory
+
+
+@pytest.fixture
+def structure_factory():
+    def factory(**overrides) -> dict:
+        return {
+            "id": "dora-1",
+            "source": "dora",
+            "nom": "LE PONT",
+            "commune": "Mâcon",
+            "adresse": "80 Rue de Lyon",
+            "latitude": 46.298757,
+            "longitude": 4.823484,
+            "code_postal": "71000",
+            "code_insee": "71270",
+            "siret": "31801050100092",
+            "telephone": "03 85 39 00 00",
+            "courriel": "contact@example.org",
+            "date_maj": "2024-02-23",
+            **overrides,
+        }
+
+    return factory

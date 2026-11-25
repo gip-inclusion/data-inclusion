@@ -1,0 +1,27 @@
+{
+  "algorithm": "dedupe",
+  "threshold": 0.56,
+  "recall": null,
+  "fields": [
+    {"field": "nom", "type": "String", "has_missing": false, "crf": true},
+    {"field": "commune", "type": "String", "has_missing": true},
+    {"field": "adresse", "type": "String", "has_missing": true},
+    {"field": "location", "type": "LatLong", "has_missing": true},
+    {"field": "code_postal", "type": "ShortString", "has_missing": true},
+    {"field": "code_insee", "type": "ShortString", "has_missing": false},
+    {"field": "siren", "type": "ShortString", "has_missing": true},
+    {"field": "siret", "type": "ShortString", "has_missing": true},
+    {"field": "telephone", "type": "ShortString", "has_missing": true},
+    {"field": "courriel", "type": "ShortString", "has_missing": true},
+    {"field": "source", "type": "ShortString", "has_missing": false},
+    {"field": "date_maj", "type": "DateTime", "has_missing": false}
+  ],
+  "predicates": [
+    "TfidfTextCanopyPredicate: (0.8, adresse)",
+    "SimplePredicate: (hundredIntegersOddPredicate, siret)"
+  ],
+  "exclusions": {
+    "max_id_length": 256,
+    "sources": []
+  }
+}
