@@ -1,6 +1,9 @@
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    Cluster,
+    ScoredPair,
+)
 
 
 class FakeMatcher:
@@ -9,6 +12,14 @@ class FakeMatcher:
     def __init__(self, *, clusters: list[Cluster]) -> None:
         self.clusters = clusters
         self.received = None
+
+    @property
+    def params(self):
+        raise NotImplementedError
+
+    @classmethod
+    def new(cls, *, params):
+        raise NotImplementedError
 
     def fit(self, *, records, labels):
         raise NotImplementedError
@@ -29,6 +40,42 @@ class FakeMatcher:
     @classmethod
     def load(cls, *, path, params):
         raise NotImplementedError
+
+
+class ScoringMatcher:
+    """Scores pairs as told, and merges the pairs at or above the threshold.
+
+    Keeps the labels it was fitted on.
+    """
+
+    def __init__(self, *, scores: dict[tuple[str, str], float], threshold=None) -> None:
+        self.scores = scores
+        self.threshold = threshold
+        self.fitted_on = None
+
+    @property
+    def params(self):
+        return {"threshold": self.threshold}
+
+    def fit(self, *, records, labels):
+        self.fitted_on = labels
+
+    def score_pairs(self, *, records):
+        return [
+            ScoredPair(left=left, right=right, score=score)
+            for (left, right), score in self.scores.items()
+        ]
+
+    def cluster_pairs(self, *, pairs, threshold=None):
+        threshold = self.threshold if threshold is None else threshold
+        return [
+            Cluster(members=(pair.left, pair.right), scores=(pair.score, pair.score))
+            for pair in pairs
+            if pair.score >= threshold
+        ]
+
+    def predict(self, *, records):
+        return self.cluster_pairs(pairs=self.score_pairs(records=records))
 
 
 @pytest.fixture
