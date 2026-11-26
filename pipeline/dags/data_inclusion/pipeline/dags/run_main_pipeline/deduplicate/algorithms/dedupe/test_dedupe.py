@@ -3,15 +3,14 @@ import random
 import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+    algorithms,
     bundle,
-    evaluation,
-    labels,
     records,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.dedupe_matcher import (
-    DedupeMatcher,
-    NotFittedError,
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe import (  # noqa: E501
+    fitting,
 )
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import to_pairs
 
 WORDS = [
     "association",
@@ -33,19 +32,6 @@ WORDS = [
 ]
 STREETS = ["de la gare", "du moulin", "des lilas", "victor hugo", "de paris", "du port"]
 N_ORGANISATIONS = 60
-PARAMS = {
-    "algorithm": "dedupe",
-    "threshold": 0.5,
-    "recall": 1.0,
-    "fields": [
-        {"field": "nom", "type": "String"},
-        {"field": "adresse", "type": "String", "has_missing": True},
-        {"field": "code_postal", "type": "ShortString"},
-        {"field": "siret", "type": "ShortString", "has_missing": True},
-        {"field": "location", "type": "LatLong", "has_missing": True},
-        {"field": "date_maj", "type": "DateTime"},
-    ],
-}
 
 
 @pytest.fixture
@@ -54,15 +40,18 @@ def structures(structure_factory):
     rng = random.Random(0)
     structures = []
     for index in range(N_ORGANISATIONS):
+        department = rng.randint(1, 95)
         organisation = {
             "nom": " ".join(rng.sample(WORDS, k=3)),
             "adresse": f"{rng.randint(1, 99)} rue {rng.choice(STREETS)}",
-            "code_postal": f"{rng.randint(1, 95):02}000",
+            "commune": f"ville {department}",
+            "code_postal": f"{department:02}000",
+            "code_insee": f"{department:02}001",
             "siret": f"{rng.randint(10**13, 10**14 - 1)}",
             "latitude": rng.uniform(42, 50),
             "longitude": rng.uniform(-4, 8),
-            "telephone": None,
-            "courriel": None,
+            "telephone": f"01 {rng.randint(10, 99)} {rng.randint(10, 99)} 00 00",
+            "courriel": f"contact{index}@example.org",
         }
         structures += [
             structure_factory(**organisation, id=f"dora--{index:02}", source="dora"),
@@ -72,6 +61,7 @@ def structures(structure_factory):
                     # the same one, as entered by someone else
                     "nom": organisation["nom"].upper(),
                     "siret": None if index % 3 == 0 else organisation["siret"],
+                    "telephone": None,
                 },
                 id=f"soliguide--{index:02}",
                 source="soliguide",
@@ -84,18 +74,18 @@ def structures(structure_factory):
 @pytest.fixture
 def training_labels():
     return [
-        labels.make(
-            left=f"dora--{index:02}",
-            right=f"soliguide--{index:02}",
-            label=labels.MATCH,
-        )
+        {
+            "left": f"dora--{index:02}",
+            "right": f"soliguide--{index:02}",
+            "label": "match",
+        }
         for index in range(0, N_ORGANISATIONS, 2)
     ] + [
-        labels.make(
-            left=f"dora--{index:02}",
-            right=f"soliguide--{index + 2:02}",
-            label=labels.DISTINCT,
-        )
+        {
+            "left": f"dora--{index:02}",
+            "right": f"soliguide--{index + 2:02}",
+            "label": "distinct",
+        }
         for index in range(0, N_ORGANISATIONS - 2, 2)
     ]
 
@@ -103,11 +93,16 @@ def training_labels():
 def test_fit_save_load_predict(structures, training_labels, tmp_path):
     prepared = records.prepare(structures=structures)
     exclusions = records.Exclusions(max_id_length=100, sources=("odspep",))
-    matcher = bundle.new_matcher(params=PARAMS)
-    assert isinstance(matcher, DedupeMatcher)
+    fit = algorithms.fit_function(algorithm="dedupe")
+    assert fit is fitting.fit
 
-    matcher.fit(records=prepared, labels=training_labels)
-    fitted_pairs = evaluation.to_pairs(clusters=matcher.predict(records=prepared))
+    matcher = fit(
+        records=prepared,
+        labels=training_labels,
+        recall=1.0,
+        threshold=0.5,
+    )
+    fitted_pairs = to_pairs(clusters=matcher.predict(records=prepared))
 
     # the organisations it did not learn from are found too
     expected = {
@@ -125,15 +120,17 @@ def test_fit_save_load_predict(structures, training_labels, tmp_path):
     )
     loaded = bundle.load(path=tmp_path)
 
-    assert evaluation.to_pairs(clusters=loaded.matcher.predict(records=prepared)) == (
-        fitted_pairs
-    )
+    assert to_pairs(clusters=loaded.matcher.predict(records=prepared)) == fitted_pairs
     assert loaded.exclusions == exclusions
-    assert loaded.params == {
-        **PARAMS,
-        "predicates": matcher.params["predicates"],
-        "exclusions": {"max_id_length": 100, "sources": ["odspep"]},
-    }
+    # a loaded model says the same about itself as the fitted one
+    assert loaded.params == bundle.to_params(matcher=matcher, exclusions=exclusions)
+    assert loaded.params == bundle.to_params(
+        matcher=loaded.matcher,
+        exclusions=exclusions,
+    )
+    assert loaded.params["algorithm"] == "dedupe"
+    assert loaded.params["threshold"] == 0.5
+    assert loaded.params["recall"] == 1.0
     assert len(loaded.params["predicates"]) > 0
     assert loaded.metadata == {
         "dataset": {"key": "somewhere"},
@@ -141,8 +138,40 @@ def test_fit_save_load_predict(structures, training_labels, tmp_path):
     }
 
 
-def test_not_fitted():
-    matcher = bundle.new_matcher(params=PARAMS)
+def test_fitted_variables(structures, training_labels):
+    matcher = fitting.fit(
+        records=records.prepare(structures=structures),
+        labels=training_labels,
+        recall=1.0,
+    )
 
-    with pytest.raises(NotFittedError):
-        matcher.predict(records={})
+    variables = matcher.params["variables"]
+
+    assert variables[0] == {
+        "type": "String",
+        "field": "nom",
+        "has_missing": False,
+        "crf": True,
+    }
+    assert variables[3] == {"type": "LatLong", "field": "location", "has_missing": True}
+    assert [variable["field"] for variable in variables[:12]] == [
+        "nom",
+        "commune",
+        "adresse",
+        "location",
+        "code_postal",
+        "code_insee",
+        "siren",
+        "siret",
+        "telephone",
+        "courriel",
+        "source",
+        "date_maj",
+    ]
+    assert variables[12:] == [
+        {"type": "Interaction", "fields": ["siret", "siren"]},
+        {
+            "type": "Interaction",
+            "fields": ["commune", "adresse", "location", "code_postal", "code_insee"],
+        },
+    ]

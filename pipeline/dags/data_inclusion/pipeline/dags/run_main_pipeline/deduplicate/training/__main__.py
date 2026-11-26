@@ -1,6 +1,6 @@
 """Commands to improve the deduplication model.
 
-    python -m data_inclusion.pipeline.dags.run_main_pipeline.deduplicate --help
+    python -m data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training --help
 
 The dataset is a local copy of the marts `structures.parquet`. It holds data
 from the structures: keep it, and what `sample` writes, out of git.
@@ -18,14 +18,18 @@ from pathlib import Path
 from typing import Any
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
-    annotation,
+    algorithms,
     bundle,
+    records,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import to_pairs
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    annotation,
     evaluation,
     labels,
-    records,
     report,
     sampling,
-    training,
+    selection,
 )
 
 
@@ -89,18 +93,16 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
 
     model = bundle.load()
     structures = read_dataset(path=args.dataset)
-    prepared = records.prepare(structures=structures, exclusions=model.exclusions)
+    # candidates and the committed model are judged on the same structures:
+    # those the next model will be fitted on
+    prepared = records.prepare(structures=structures, exclusions=records.EXCLUSIONS)
     all_labels = labels.load(path=args.labels)
-
-    def new_matcher(*, recall: float, threshold: float | None = None):
-        return bundle.new_matcher(
-            params={**model.params, "recall": recall, "threshold": threshold}
-        )
+    fit = algorithms.fit_function()
 
     result = evaluation.run(
         records=prepared,
         labels=all_labels,
-        new_matcher=new_matcher,
+        fit=fit,
         committed=model.matcher,
         recalls=tuple(args.recalls),
         thresholds=tuple(args.thresholds),
@@ -111,11 +113,11 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
     log("evaluation done")
 
     try:
-        selected = training.select(
+        selected = selection.select(
             candidates=result.candidates,
             target=args.precision_target,
         )
-    except training.NoQualifyingParametersError:
+    except selection.NoQualifyingParametersError:
         selected = None
 
     label_by_pair = {labels.key(label): label["label"] for label in all_labels}
@@ -153,7 +155,7 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
         "labels": all_labels,
         "evaluation": result,
         "selected": selected,
-        "new_matcher": new_matcher,
+        "fit": fit,
         "log": log,
     }
 
@@ -183,18 +185,19 @@ def train(args: argparse.Namespace) -> None:
     recall, threshold = context["selected"]
 
     log(f"fitting on all labels, recall {recall}, threshold {threshold}")
-    matcher = context["new_matcher"](recall=recall, threshold=threshold)
-    matcher.fit(
+    matcher = context["fit"](
         records=prepared,
-        labels=training.usable_labels(labels=context["labels"], ids=set(prepared)),
+        labels=selection.usable_labels(labels=context["labels"], ids=set(prepared)),
+        recall=recall,
+        threshold=threshold,
     )
-    new_pairs = evaluation.to_pairs(clusters=matcher.predict(records=prepared))
-    changes = training.diff(old=result.committed_pairs, new=new_pairs)
+    new_pairs = to_pairs(clusters=matcher.predict(records=prepared))
+    changes = selection.diff(old=result.committed_pairs, new=new_pairs)
 
     counts = result.candidates[(recall, threshold)].counts
     bundle.save(
         matcher=matcher,
-        exclusions=context["model"].exclusions,
+        exclusions=records.EXCLUSIONS,
         metadata={
             "dataset": {"key": args.dataset_key, "structures": len(prepared)},
             "labels": {
@@ -223,15 +226,15 @@ def train(args: argparse.Namespace) -> None:
                 n_new=len(new_pairs),
             )
         )
-    batch = training.diff_batch(
+    batch = selection.diff_batch(
         changes=changes,
         labelled={labels.key(label) for label in context["labels"]},
         seed=args.seed,
     )
     (args.out / "diff_pairs.json").write_text(json.dumps(batch, indent=1) + "\n")
     print(
-        f"{len(changes[training.GAINED])} pairs gained,"
-        f" {len(changes[training.LOST])} lost."
+        f"{len(changes[selection.GAINED])} pairs gained,"
+        f" {len(changes[selection.LOST])} lost."
         f" To annotate: label --pairs {args.out / 'diff_pairs.json'}"
     )
 
@@ -319,7 +322,7 @@ def main() -> None:
         command.add_argument(
             "--precision-target",
             type=float,
-            default=training.PRECISION_TARGET,
+            default=selection.PRECISION_TARGET,
             help="what the lower bound of a candidate's precision must reach",
         )
     # the last command added is `train`

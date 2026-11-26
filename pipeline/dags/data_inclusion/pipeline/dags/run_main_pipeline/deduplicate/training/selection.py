@@ -2,9 +2,11 @@
 
 import random
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import labels as lbl
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.evaluation import (
-    Pair,
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Pair
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    labels as lbl,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluation import (  # noqa: E501
     Result,
 )
 

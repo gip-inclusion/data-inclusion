@@ -4,7 +4,8 @@ import textwrap
 from collections.abc import Callable
 from typing import Any, TextIO
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import labels, records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import labels
 
 ANSWERS = {"m": labels.MATCH, "d": labels.DISTINCT, "u": labels.UNSURE}
 SKIP = "s"

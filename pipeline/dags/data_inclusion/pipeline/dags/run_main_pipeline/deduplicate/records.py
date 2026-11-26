@@ -30,10 +30,15 @@ INPUT_COLUMNS = [
 
 @dataclass(frozen=True)
 class Exclusions:
-    """Structures left out of the deduplication. Stored with the model."""
+    """Structures left out of the deduplication."""
 
     max_id_length: int | None = None
     sources: tuple[str, ...] = ()
+
+
+# what the next model will be fitted without. a model in use applies the
+# exclusions it was fitted with, which are kept in its params
+EXCLUSIONS = Exclusions(max_id_length=256)
 
 
 def _is_missing(value: Any) -> bool:

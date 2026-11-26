@@ -1,6 +1,9 @@
 from typing import Any
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import clusters, records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import (
+    clusters,
+)
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Matcher
 
 

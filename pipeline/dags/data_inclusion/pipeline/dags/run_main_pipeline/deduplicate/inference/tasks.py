@@ -23,8 +23,10 @@ def int__resultats_deduplication_v1():
 
     from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
         bundle,
-        deduplicate,
         records,
+    )
+    from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import (
+        deduplicate,
     )
 
     # dedupe scores pairs in worker processes. airflow runs this function from

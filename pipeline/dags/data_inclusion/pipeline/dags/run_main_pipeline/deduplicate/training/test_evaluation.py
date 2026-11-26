@@ -2,17 +2,17 @@ from collections import Counter
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
-    evaluation,
-    labels,
-)
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.conftest import (
     ScoringMatcher,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.evaluation import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    evaluation,
+    labels,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluation import (  # noqa: E501
     Counts,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
 
 
 @pytest.mark.parametrize(
@@ -190,16 +190,16 @@ def test_run():
         ("g", "h"): 0.1,
         ("i", "j"): 0.9,
     }
-    fitted = []
+    fitted_on = []
 
-    def new_matcher(*, recall):
-        fitted.append(ScoringMatcher(scores=scores))
-        return fitted[-1]
+    def fit(*, records, labels, recall):
+        fitted_on.append(labels)
+        return ScoringMatcher(scores=scores)
 
     result = evaluation.run(
         records=records,
         labels=all_labels,
-        new_matcher=new_matcher,
+        fit=fit,
         committed=ScoringMatcher(scores=scores, threshold=0.6),
         recalls=(1.0,),
         thresholds=(0.4, 0.6),
@@ -222,6 +222,6 @@ def test_run():
 
     # each matcher learns from the labels of the other fold, without the
     # unsure ones or those of missing structures
-    first, second = ({labels.key(label) for label in m.fitted_on} for m in fitted)
+    first, second = ({labels.key(label) for label in fold} for fold in fitted_on)
     assert first.isdisjoint(second)
     assert first | second == {("a", "b"), ("c", "d"), ("e", "f"), ("g", "h")}

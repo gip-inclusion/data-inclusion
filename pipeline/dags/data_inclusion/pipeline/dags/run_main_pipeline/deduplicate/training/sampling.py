@@ -6,6 +6,7 @@ from itertools import combinations
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Cluster,
     ScoredPair,
+    to_pairs,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
 
@@ -37,11 +38,7 @@ def draw(
     Pairs already labelled are left out, and a pair is drawn at most once. The
     same inputs and seed always give the same batch.
     """
-    merged_pairs = {
-        pair
-        for cluster in clusters
-        for pair in combinations(sorted(cluster.members), 2)
-    }
+    merged_pairs = to_pairs(clusters=clusters)
     scores = {(pair.left, pair.right): pair.score for pair in scored_pairs}
 
     ids_by_siret: dict[str, list[str]] = {}

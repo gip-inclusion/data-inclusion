@@ -1,7 +1,7 @@
 from airflow.sdk import dag
 
 from data_inclusion.pipeline.common import dags
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import tasks
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import tasks
 
 
 @dag(

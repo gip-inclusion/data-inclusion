@@ -2,12 +2,12 @@ from collections import Counter
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
     labels,
     report,
-    training,
+    selection,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.evaluation import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluation import (  # noqa: E501
     Counts,
     Evaluation,
     Result,
@@ -78,7 +78,7 @@ def test_summary_without_selection(evaluation):
 
 def test_diff_summary():
     summary = report.diff_summary(
-        changes={training.GAINED: [("a", "b")], training.LOST: []},
+        changes={selection.GAINED: [("a", "b")], selection.LOST: []},
         n_old=10,
         n_new=11,
     )
