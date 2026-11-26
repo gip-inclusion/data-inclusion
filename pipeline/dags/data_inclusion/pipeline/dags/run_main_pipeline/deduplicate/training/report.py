@@ -6,15 +6,15 @@ The detail shows data from the structures: it stays on the machine.
 
 from typing import Any
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Pair
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
     annotation,
     labels as lbl,
-    training,
+    selection,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.evaluation import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluation import (  # noqa: E501
     Counts,
     Evaluation,
-    Pair,
     Result,
 )
 
@@ -229,8 +229,8 @@ def diff_summary(*, changes: dict[str, list[Pair]], n_old: int, n_new: int) -> s
                 [
                     n_old,
                     n_new,
-                    len(changes[training.GAINED]),
-                    len(changes[training.LOST]),
+                    len(changes[selection.GAINED]),
+                    len(changes[selection.LOST]),
                 ]
             ],
         )

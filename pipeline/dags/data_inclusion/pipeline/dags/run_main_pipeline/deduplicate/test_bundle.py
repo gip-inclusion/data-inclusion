@@ -4,8 +4,12 @@ import shutil
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import bundle, records
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.dedupe_matcher import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+    algorithms,
+    bundle,
+    records,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe.matcher import (  # noqa: E501
     DedupeMatcher,
 )
 
@@ -40,6 +44,28 @@ def test_load_committed_model():
     assert isinstance(model.matcher, DedupeMatcher)
     assert model.matcher.threshold == model.params["threshold"]
     assert model.exclusions == records.Exclusions(max_id_length=256, sources=())
+
+
+def test_committed_params_describe_the_committed_model():
+    # `params.json` is a record for humans: it must say what the model in
+    # `matcher.bin` is really made of
+    model = bundle.load()
+
+    assert model.params == bundle.to_params(
+        matcher=model.matcher,
+        exclusions=model.exclusions,
+    )
+
+
+def test_load_unknown_algorithm(tmp_path):
+    path = tmp_path / "model"
+    shutil.copytree(bundle.MODEL_PATH, path)
+    params = json.loads((path / "params.json").read_text())
+    params["algorithm"] = "guesswork"
+    (path / "params.json").write_text(json.dumps(params))
+
+    with pytest.raises(algorithms.UnknownAlgorithmError):
+        bundle.load(path=path)
 
 
 def test_load_incompatible_model(tmp_path):

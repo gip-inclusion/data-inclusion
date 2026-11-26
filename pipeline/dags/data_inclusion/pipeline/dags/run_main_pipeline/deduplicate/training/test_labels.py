@@ -2,7 +2,7 @@ from collections import Counter
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import labels
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import labels
 
 
 def test_committed_labels():

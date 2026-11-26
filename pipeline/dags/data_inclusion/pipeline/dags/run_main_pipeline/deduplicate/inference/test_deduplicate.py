@@ -1,7 +1,7 @@
 import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import bundle, records
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.deduplicate import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference.deduplicate import (  # noqa: E501
     deduplicate,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster

@@ -2,10 +2,12 @@ from collections import Counter
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import sampling
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Cluster,
     ScoredPair,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    sampling,
 )
 
 

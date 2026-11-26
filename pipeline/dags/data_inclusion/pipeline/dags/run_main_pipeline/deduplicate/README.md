@@ -12,16 +12,34 @@ The model is what is committed in `model/`. Changing it is a pull request.
 
 ## Layout
 
-| File | Role |
+The top level is shared. `inference/` is what the pipeline runs, `training/` what a developer
+runs; neither imports the other, and the pipeline loads no training code (`test_layout.py`).
+
+| Where | Role |
 |---|---|
 | `records.py` | The only preprocessing of structures, shared by training and inference. |
-| `matcher.py` | What the package needs from a deduplication algorithm. |
-| `dedupe_matcher.py` | The only algorithm for now: the [dedupe](https://github.com/dedupeio/dedupe) library. |
+| `matcher.py` | What the package needs from an algorithm: a `Matcher`, which finds duplicates, and a function that fits one. |
 | `bundle.py` | Reads and writes `model/`. Refuses a model written with other library versions. |
-| `deduplicate.py`, `tasks.py`, `dag.py` | The step, its Airflow task and its DAG. |
-| `labels.py`, `labels.json` | The ground truth: pairs judged by a human. Ids only. |
-| `sampling.py`, `annotation.py` | Drawing pairs to annotate, and asking in the terminal. |
-| `evaluation.py`, `training.py`, `report.py` | Measuring candidates, choosing one, reporting. |
+| `model/` | The committed model: see below. |
+| `algorithms/dedupe/` | The only algorithm for now, the [dedupe](https://github.com/dedupeio/dedupe) library. `matcher.py` finds duplicates with a fitted model; `fitting.py` fits one, and is where the variables are defined. |
+| `inference/` | The step (`deduplicate.py`, `clusters.py`), its Airflow task and its DAG. |
+| `training/labels.py`, `labels.json` | The ground truth: pairs judged by a human. Ids only. |
+| `training/sampling.py`, `annotation.py` | Drawing pairs to annotate, and asking in the terminal. |
+| `training/evaluation.py`, `selection.py`, `report.py` | Measuring candidates, choosing one, reporting. |
+| `training/__main__.py` | The commands. |
+
+## The model
+
+| File | Content | Read when finding duplicates |
+|---|---|---|
+| `matcher.bin` | The fitted state. For dedupe: the variables, the weights and the blocking rules. | All of it. |
+| `params.json` | What the model is made of and was fitted with: variables, blocking rules, `recall`, `threshold`, exclusions. | `algorithm`, `threshold` and `exclusions` only. |
+| `metadata.json` | Where it comes from: dataset, labels, commit, library versions, metrics. | The library versions. |
+
+`params.json` is a record, written when a model is saved: it lets a pull request show what
+changed in a model. Fitting never reads it. What the *next* model is fitted with is in the code:
+the variables in `algorithms/dedupe/fitting.py`, the exclusions in `records.py`. A test checks
+that `params.json` says what is really in `matcher.bin`.
 
 ## Labels
 
@@ -42,7 +60,7 @@ each one is a question about what we call a structure, or about data we lack to 
 From `pipeline/`, with the dev environment (`make setup`):
 
 ```bash
-uv run python -m data_inclusion.pipeline.dags.run_main_pipeline.deduplicate <command> --help
+uv run python -m data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training <command> --help
 ```
 
 All commands take `--dataset`, a local copy of the marts `structures.parquet` from the datalake.
@@ -93,4 +111,4 @@ it seeds itself.
    human reviews and merges: the model in production is the one on `main`.
 
 `pytest` on this directory includes a regression test against the committed model
-(`test_deduplicate.py`): if a new model fails it, that is a finding to explain.
+(`inference/test_deduplicate.py`): if a new model fails it, that is a finding to explain.

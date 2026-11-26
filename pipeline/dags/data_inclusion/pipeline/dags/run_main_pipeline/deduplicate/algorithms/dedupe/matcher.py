@@ -1,0 +1,139 @@
+"""Finding duplicates with a model fitted by the `dedupe` library."""
+
+import os
+from pathlib import Path
+from typing import Any, Self
+
+import dedupe
+import numpy as np
+from dedupe.variables.string import crfEd
+
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    Cluster,
+    ScoredPair,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
+
+ALGORITHM = "dedupe"
+
+# dedupe scores pairs in worker processes, one per core of the machine by
+# default. this leaves cores to the rest of the machine, for a small cost:
+# only the scoring is parallel.
+NUM_CORES = 4
+
+# the type dedupe gives to scored pairs, for string ids
+SCORES_DTYPE = np.dtype([("pairs", "U256", 2), ("score", "f4")])
+
+
+def describe_variables(*, deduper: dedupe.StaticDedupe | dedupe.Dedupe) -> list[dict]:
+    """The variables a model compares structures on, read from the model."""
+    data_model = deduper.data_model
+
+    variables = []
+    # the field behind each column of the comparison of two records
+    column_fields = []
+    for variable in data_model.field_variables:
+        description = {
+            "type": variable.type,
+            "field": variable.field,
+            "has_missing": variable.has_missing,
+        }
+        # the comparator dedupe uses for names when asked for `crf`
+        if isinstance(getattr(variable, "comparator", None), type(crfEd)):
+            description["crf"] = True
+        variables.append(description)
+        column_fields += [variable.field] * len(variable)
+
+    for indices in data_model._interaction_indices:
+        variables.append(
+            {
+                "type": "Interaction",
+                "fields": list(dict.fromkeys(column_fields[i] for i in indices)),
+            }
+        )
+    return variables
+
+
+class DedupeMatcher:
+    """Blocking, scoring and clustering by the `dedupe` library."""
+
+    def __init__(
+        self,
+        *,
+        deduper: dedupe.StaticDedupe | dedupe.Dedupe,
+        threshold: float | None,
+        recall: float | None,
+    ) -> None:
+        self.deduper = deduper
+        self.threshold = threshold
+        self.recall = recall
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return {
+            "algorithm": ALGORITHM,
+            "threshold": self.threshold,
+            # how wide dedupe was asked to look for candidate pairs
+            "recall": self.recall,
+            "variables": describe_variables(deduper=self.deduper),
+            # what dedupe learnt to find candidate pairs
+            "predicates": [str(predicate) for predicate in self.deduper.predicates],
+        }
+
+    def score_pairs(self, *, records: dict[str, Record]) -> list[ScoredPair]:
+        scores = self.deduper.score(self.deduper.pairs(records))
+        pairs = [
+            ScoredPair(left=str(left), right=str(right), score=float(score))
+            for (left, right), score in zip(
+                scores["pairs"], scores["score"], strict=True
+            )
+        ]
+        # dedupe keeps the scores in a temporary file
+        filename = getattr(scores, "filename", None)
+        del scores
+        if filename is not None:
+            os.remove(filename)
+        return pairs
+
+    def cluster_pairs(
+        self,
+        *,
+        pairs: list[ScoredPair],
+        threshold: float | None = None,
+    ) -> list[Cluster]:
+        if len(pairs) == 0:
+            return []
+        scores = np.array(
+            [((pair.left, pair.right), pair.score) for pair in pairs],
+            dtype=SCORES_DTYPE,
+        )
+        clusters = self.deduper.cluster(
+            scores,
+            threshold=self.threshold if threshold is None else threshold,
+        )
+        return [
+            Cluster(
+                members=tuple(str(member) for member in members),
+                scores=tuple(float(confidence) for confidence in confidences),
+            )
+            for members, confidences in clusters
+        ]
+
+    def predict(self, *, records: dict[str, Record]) -> list[Cluster]:
+        return self.cluster_pairs(pairs=self.score_pairs(records=records))
+
+    def save(self, *, path: Path) -> None:
+        with path.open("wb") as file:
+            self.deduper.write_settings(file)
+
+    @classmethod
+    def load(cls, *, path: Path, params: dict[str, Any]) -> Self:
+        # the variables and what was learnt are in the file: of the params,
+        # only those that the file does not hold are used
+        with path.open("rb") as file:
+            deduper = dedupe.StaticDedupe(file, num_cores=NUM_CORES)
+        return cls(
+            deduper=deduper,
+            threshold=params["threshold"],
+            recall=params["recall"],
+        )

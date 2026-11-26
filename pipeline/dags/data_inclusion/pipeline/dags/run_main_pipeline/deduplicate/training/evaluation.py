@@ -11,16 +11,18 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import Protocol
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import labels as lbl
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Cluster,
+    Fit,
     Matcher,
+    Pair,
+    to_pairs,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
-
-Pair = tuple[str, str]
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    labels as lbl,
+)
 
 DEFAULT_RECALLS = (0.8, 0.9, 0.95, 1.0)
 DEFAULT_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
@@ -138,14 +140,6 @@ def pool(*, results: list[Result]) -> Result:
     )
 
 
-def to_pairs(*, clusters: list[Cluster]) -> set[Pair]:
-    return {
-        pair
-        for cluster in clusters
-        for pair in combinations(sorted(cluster.members), 2)
-    }
-
-
 def same_siret_pairs(*, records: dict[str, Record]) -> set[Pair]:
     """What the simplest rule merges: structures that share a SIRET."""
     ids_by_siret: dict[str, list[str]] = {}
@@ -241,10 +235,6 @@ def split(*, labels: list[dict], n_folds: int, seed: int = 0) -> list[list[dict]
     return folds
 
 
-class NewMatcher(Protocol):
-    def __call__(self, *, recall: float) -> Matcher: ...
-
-
 @dataclass(frozen=True)
 class Evaluation:
     # the number of labels of each value that were used
@@ -264,7 +254,7 @@ def run(
     *,
     records: dict[str, Record],
     labels: list[dict],
-    new_matcher: NewMatcher,
+    fit: Fit,
     committed: Matcher,
     recalls: tuple[float, ...] = DEFAULT_RECALLS,
     thresholds: tuple[float, ...] = DEFAULT_THRESHOLDS,
@@ -299,8 +289,7 @@ def run(
         ]
         for recall in recalls:
             log(f"fold {index + 1}/{n_folds}, recall {recall}")
-            matcher = new_matcher(recall=recall)
-            matcher.fit(records=records, labels=training)
+            matcher = fit(records=records, labels=training, recall=recall)
             # what it learnt says why a fit is slow or finds little
             log(f"fitted: {matcher.params}")
             scored_pairs = matcher.score_pairs(records=records)

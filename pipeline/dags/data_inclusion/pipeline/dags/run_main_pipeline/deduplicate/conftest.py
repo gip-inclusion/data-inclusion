@@ -17,13 +17,6 @@ class FakeMatcher:
     def params(self):
         raise NotImplementedError
 
-    @classmethod
-    def new(cls, *, params):
-        raise NotImplementedError
-
-    def fit(self, *, records, labels):
-        raise NotImplementedError
-
     def score_pairs(self, *, records):
         raise NotImplementedError
 
@@ -43,22 +36,15 @@ class FakeMatcher:
 
 
 class ScoringMatcher:
-    """Scores pairs as told, and merges the pairs at or above the threshold.
-
-    Keeps the labels it was fitted on.
-    """
+    """Scores pairs as told, and merges the pairs at or above the threshold."""
 
     def __init__(self, *, scores: dict[tuple[str, str], float], threshold=None) -> None:
         self.scores = scores
         self.threshold = threshold
-        self.fitted_on = None
 
     @property
     def params(self):
         return {"threshold": self.threshold}
-
-    def fit(self, *, records, labels):
-        self.fitted_on = labels
 
     def score_pairs(self, *, records):
         return [
@@ -76,6 +62,13 @@ class ScoringMatcher:
 
     def predict(self, *, records):
         return self.cluster_pairs(pairs=self.score_pairs(records=records))
+
+    def save(self, *, path):
+        raise NotImplementedError
+
+    @classmethod
+    def load(cls, *, path, params):
+        raise NotImplementedError
 
 
 @pytest.fixture

@@ -2,7 +2,9 @@ import io
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import annotation
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    annotation,
+)
 
 PAIRS = [
     {"left": "a", "right": "b", "stratum": "merged", "score": 0.9},

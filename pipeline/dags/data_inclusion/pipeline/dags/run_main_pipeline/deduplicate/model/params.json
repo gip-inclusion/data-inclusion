@@ -2,19 +2,85 @@
   "algorithm": "dedupe",
   "threshold": 0.56,
   "recall": null,
-  "fields": [
-    {"field": "nom", "type": "String", "has_missing": false, "crf": true},
-    {"field": "commune", "type": "String", "has_missing": true},
-    {"field": "adresse", "type": "String", "has_missing": true},
-    {"field": "location", "type": "LatLong", "has_missing": true},
-    {"field": "code_postal", "type": "ShortString", "has_missing": true},
-    {"field": "code_insee", "type": "ShortString", "has_missing": false},
-    {"field": "siren", "type": "ShortString", "has_missing": true},
-    {"field": "siret", "type": "ShortString", "has_missing": true},
-    {"field": "telephone", "type": "ShortString", "has_missing": true},
-    {"field": "courriel", "type": "ShortString", "has_missing": true},
-    {"field": "source", "type": "ShortString", "has_missing": false},
-    {"field": "date_maj", "type": "DateTime", "has_missing": false}
+  "variables": [
+    {
+      "type": "String",
+      "field": "nom",
+      "has_missing": false,
+      "crf": true
+    },
+    {
+      "type": "String",
+      "field": "commune",
+      "has_missing": true
+    },
+    {
+      "type": "String",
+      "field": "adresse",
+      "has_missing": true
+    },
+    {
+      "type": "LatLong",
+      "field": "location",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "code_postal",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "code_insee",
+      "has_missing": false
+    },
+    {
+      "type": "ShortString",
+      "field": "siren",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "siret",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "telephone",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "courriel",
+      "has_missing": true
+    },
+    {
+      "type": "ShortString",
+      "field": "source",
+      "has_missing": false
+    },
+    {
+      "type": "DateTime",
+      "field": "date_maj",
+      "has_missing": false
+    },
+    {
+      "type": "Interaction",
+      "fields": [
+        "siret",
+        "siren"
+      ]
+    },
+    {
+      "type": "Interaction",
+      "fields": [
+        "commune",
+        "adresse",
+        "location",
+        "code_postal",
+        "code_insee"
+      ]
+    }
   ],
   "predicates": [
     "TfidfTextCanopyPredicate: (0.8, adresse)",
