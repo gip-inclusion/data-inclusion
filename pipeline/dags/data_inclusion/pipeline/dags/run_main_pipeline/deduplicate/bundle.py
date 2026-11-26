@@ -71,6 +71,39 @@ def check_versions(
             )
 
 
+def new_matcher(*, params: dict[str, Any]) -> Matcher:
+    """A matcher to fit, with the parameters of a bundle or others like them."""
+    return MATCHERS[params["algorithm"]].new(params=params)
+
+
+def save(
+    *,
+    matcher: Matcher,
+    exclusions: Exclusions,
+    metadata: dict[str, Any],
+    path: Path = MODEL_PATH,
+) -> None:
+    """Write a fitted matcher as a bundle, replacing the one at this path.
+
+    `metadata` says where the model comes from. The versions of the libraries
+    are added here.
+    """
+    path.mkdir(parents=True, exist_ok=True)
+    matcher.save(path=path / "matcher.bin")
+    params = {
+        **matcher.params,
+        "exclusions": {
+            "max_id_length": exclusions.max_id_length,
+            "sources": list(exclusions.sources),
+        },
+    }
+    metadata = {**metadata, "versions": installed_versions()}
+    for name, content in [("params.json", params), ("metadata.json", metadata)]:
+        (path / name).write_text(
+            json.dumps(content, indent=2, ensure_ascii=False) + "\n"
+        )
+
+
 def load(*, path: Path = MODEL_PATH) -> Bundle:
     params = json.loads((path / "params.json").read_text())
     metadata = json.loads((path / "metadata.json").read_text())

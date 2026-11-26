@@ -32,7 +32,22 @@ class ScoredPair:
 class Matcher(Protocol):
     """What the rest of the package needs from a deduplication algorithm."""
 
-    def fit(self, *, records: dict[str, Record], labels: list[dict]) -> None: ...
+    @property
+    def params(self) -> dict[str, Any]:
+        """What is stored next to the matcher's state, and given back to `load`."""
+        ...
+
+    @classmethod
+    def new(cls, *, params: dict[str, Any]) -> Self:
+        """A matcher with these parameters, to fit."""
+        ...
+
+    def fit(self, *, records: dict[str, Record], labels: list[dict]) -> None:
+        """Learn from pairs labelled `match` or `distinct`.
+
+        Labels must refer to structures that are in the records.
+        """
+        ...
 
     def score_pairs(self, *, records: dict[str, Record]) -> list[ScoredPair]:
         """Score the pairs worth comparing. Other pairs are not duplicates."""

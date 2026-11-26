@@ -1,0 +1,102 @@
+from collections import Counter
+
+import pytest
+
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+    labels,
+    report,
+    training,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.evaluation import (
+    Counts,
+    Evaluation,
+    Result,
+)
+
+
+@pytest.fixture
+def evaluation():
+    return Evaluation(
+        labels=Counter({labels.MATCH: 4, labels.DISTINCT: 3, labels.UNSURE: 1}),
+        missing=2,
+        n_folds=5,
+        candidates={
+            (0.9, 0.5): Result(
+                counts=Counts(tp=4, fp=0, fn=0, tn=3),
+                by_sources={("dora", "soliguide"): Counts(tp=4, tn=3)},
+                merged=frozenset({("a", "b")}),
+                sizes=(Counter({2: 3, 4: 1}), Counter({2: 5, 30: 1})),
+            ),
+            (0.9, 0.7): Result(counts=Counts(tp=2, fp=1, fn=2, tn=2)),
+        },
+        committed=Result(
+            counts=Counts(tp=3, fp=1, fn=1, tn=2),
+            merged=frozenset({("c", "d")}),
+            sizes=(Counter({2: 6}),),
+        ),
+        committed_pairs=frozenset({("c", "d")}),
+        baseline=Result(counts=Counts(tp=1, fp=0, fn=3, tn=3)),
+    )
+
+
+LABEL_BY_PAIR = {("a", "b"): labels.MATCH, ("c", "d"): labels.DISTINCT}
+
+
+def test_summary(evaluation):
+    summary = report.summary(
+        evaluation=evaluation,
+        n_records=1000,
+        target=0.5,
+        selected=(0.9, 0.5),
+        label_by_pair=LABEL_BY_PAIR,
+    )
+
+    assert "4 `match`, 3 `distinct`, 1 `unsure`" in summary
+    assert "| committed model | 0.750 |" in summary
+    assert "| same SIRET | 1.000 |" in summary
+    assert "| 0.9 | 0.5 | 1.000 | 0.510 to 1.000 | 1.000 |" in summary
+    assert "| 30 | 1 | 0 | **selected** |" in summary
+    assert "| dora / soliguide | 1.000 | 1.000 | 4 | 0 | 0 | 3 |" in summary
+    # clusters of 2, 3 to 5, 6 to 20, 21 to 50, above: the average of both folds
+    assert "| selected | 4 | 0 | 0 | 0 | 0 | 30 |" in summary
+    assert "Merged by the candidate only: 1 pairs (1 `match`" in summary
+    assert "- `c` / `d`: distinct" in summary
+
+
+def test_summary_without_selection(evaluation):
+    summary = report.summary(
+        evaluation=evaluation,
+        n_records=1000,
+        target=0.98,
+        selected=None,
+        label_by_pair=LABEL_BY_PAIR,
+    )
+
+    assert "No candidate reaches a precision of 0.98." in summary
+    assert "selected" not in summary
+
+
+def test_diff_summary():
+    summary = report.diff_summary(
+        changes={training.GAINED: [("a", "b")], training.LOST: []},
+        n_old=10,
+        n_new=11,
+    )
+
+    assert "| 10 | 11 | 1 | 0 |" in summary
+
+
+def test_detail(structure_factory):
+    detail = report.detail(
+        sections={"gained": [("a", "b")], "lost": []},
+        structures={
+            "a": structure_factory(id="a", nom="nom a"),
+            "b": structure_factory(id="b", nom="nom b"),
+        },
+        label_by_pair=LABEL_BY_PAIR,
+    )
+
+    assert "=== gained: 1 pairs ===" in detail
+    assert "label: match" in detail
+    assert "nom a" in detail
+    assert "=== lost: 0 pairs ===" in detail

@@ -7,8 +7,12 @@ from the structures: keep it, and what `sample` writes, out of git.
 """
 
 import argparse
+import hashlib
 import json
+import subprocess
 import sys
+import time
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -16,9 +20,12 @@ from typing import Any
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
     annotation,
     bundle,
+    evaluation,
     labels,
     records,
+    report,
     sampling,
+    training,
 )
 
 
@@ -73,6 +80,162 @@ def label(args: argparse.Namespace) -> None:
     print(f"\n{len(after) - len(before)} labels added to {args.labels}")
 
 
+def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
+    """Run the evaluation and write its report. Returns what `train` goes on with."""
+    start = time.monotonic()
+
+    def log(message: str) -> None:
+        print(f"[{time.monotonic() - start:6.0f} s] {message}", flush=True)
+
+    model = bundle.load()
+    structures = read_dataset(path=args.dataset)
+    prepared = records.prepare(structures=structures, exclusions=model.exclusions)
+    all_labels = labels.load(path=args.labels)
+
+    def new_matcher(*, recall: float, threshold: float | None = None):
+        return bundle.new_matcher(
+            params={**model.params, "recall": recall, "threshold": threshold}
+        )
+
+    result = evaluation.run(
+        records=prepared,
+        labels=all_labels,
+        new_matcher=new_matcher,
+        committed=model.matcher,
+        recalls=tuple(args.recalls),
+        thresholds=tuple(args.thresholds),
+        n_folds=args.folds,
+        seed=args.seed,
+        log=log,
+    )
+    log("evaluation done")
+
+    try:
+        selected = training.select(
+            candidates=result.candidates,
+            target=args.precision_target,
+        )
+    except training.NoQualifyingParametersError:
+        selected = None
+
+    label_by_pair = {labels.key(label): label["label"] for label in all_labels}
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "summary.md").write_text(
+        report.summary(
+            evaluation=result,
+            n_records=len(prepared),
+            target=args.precision_target,
+            selected=selected,
+            label_by_pair=label_by_pair,
+        )
+    )
+    if selected is not None:
+        candidate = result.candidates[selected]
+        (args.out / "detail.txt").write_text(
+            report.detail(
+                sections={
+                    "merged by the candidate only": sorted(
+                        candidate.merged - result.committed.merged
+                    ),
+                    "merged by the committed model only": sorted(
+                        result.committed.merged - candidate.merged
+                    ),
+                },
+                structures={structure["id"]: structure for structure in structures},
+                label_by_pair=label_by_pair,
+            )
+        )
+    print(f"report written to {args.out}")
+
+    return {
+        "model": model,
+        "prepared": prepared,
+        "labels": all_labels,
+        "evaluation": result,
+        "selected": selected,
+        "new_matcher": new_matcher,
+        "log": log,
+    }
+
+
+def evaluate(args: argparse.Namespace) -> None:
+    _evaluate(args)
+
+
+def _git_sha() -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=Path(__file__).parent,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def train(args: argparse.Namespace) -> None:
+    context = _evaluate(args)
+    result, prepared, log = context["evaluation"], context["prepared"], context["log"]
+    if context["selected"] is None:
+        sys.exit(
+            f"no parameters reach a precision of {args.precision_target}:"
+            " the model is left as it is. See the report."
+        )
+    recall, threshold = context["selected"]
+
+    log(f"fitting on all labels, recall {recall}, threshold {threshold}")
+    matcher = context["new_matcher"](recall=recall, threshold=threshold)
+    matcher.fit(
+        records=prepared,
+        labels=training.usable_labels(labels=context["labels"], ids=set(prepared)),
+    )
+    new_pairs = evaluation.to_pairs(clusters=matcher.predict(records=prepared))
+    changes = training.diff(old=result.committed_pairs, new=new_pairs)
+
+    counts = result.candidates[(recall, threshold)].counts
+    bundle.save(
+        matcher=matcher,
+        exclusions=context["model"].exclusions,
+        metadata={
+            "dataset": {"key": args.dataset_key, "structures": len(prepared)},
+            "labels": {
+                "sha256": hashlib.sha256(args.labels.read_bytes()).hexdigest(),
+                "counts": dict(Counter(label["label"] for label in context["labels"])),
+            },
+            "git_sha": _git_sha(),
+            # on held-out labels, by models fitted with the same parameters
+            "metrics": {
+                "precision": counts.precision,
+                "precision_interval": counts.precision_interval,
+                "recall": counts.recall,
+                "recall_interval": counts.recall_interval,
+                "f_half": counts.f_half,
+            },
+        },
+        path=args.model,
+    )
+    log(f"model written to {args.model}")
+
+    with (args.out / "summary.md").open("a") as file:
+        file.write(
+            report.diff_summary(
+                changes=changes,
+                n_old=len(result.committed_pairs),
+                n_new=len(new_pairs),
+            )
+        )
+    batch = training.diff_batch(
+        changes=changes,
+        labelled={labels.key(label) for label in context["labels"]},
+        seed=args.seed,
+    )
+    (args.out / "diff_pairs.json").write_text(json.dumps(batch, indent=1) + "\n")
+    print(
+        f"{len(changes[training.GAINED])} pairs gained,"
+        f" {len(changes[training.LOST])} lost."
+        f" To annotate: label --pairs {args.out / 'diff_pairs.json'}"
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(required=True)
@@ -122,6 +285,53 @@ def main() -> None:
         type=Path,
         required=True,
         help="batch written by the sample command",
+    )
+
+    for function, help in [
+        (evaluate, "measure candidate models against the labels, and write a report"),
+        (train, "evaluate, then replace the model with the best candidate"),
+    ]:
+        command = add_command(function, help=help)
+        command.add_argument(
+            "--out",
+            type=Path,
+            required=True,
+            help="directory to write the report to. keep it out of git:"
+            " detail.txt shows data from the structures",
+        )
+        command.add_argument(
+            "--recalls",
+            type=float,
+            nargs="+",
+            default=evaluation.DEFAULT_RECALLS,
+            help="share of the known duplicates that the candidate pairs must cover."
+            " one fit per fold for each value",
+        )
+        command.add_argument(
+            "--thresholds",
+            type=float,
+            nargs="+",
+            default=evaluation.DEFAULT_THRESHOLDS,
+            help="scores above which structures are merged",
+        )
+        command.add_argument("--folds", type=int, default=evaluation.DEFAULT_FOLDS)
+        command.add_argument("--seed", type=int, default=0)
+        command.add_argument(
+            "--precision-target",
+            type=float,
+            default=training.PRECISION_TARGET,
+            help="what the lower bound of a candidate's precision must reach",
+        )
+    # the last command added is `train`
+    command.add_argument(
+        "--model",
+        type=Path,
+        default=bundle.MODEL_PATH,
+        help="where to write the model (default: over the committed one)",
+    )
+    command.add_argument(
+        "--dataset-key",
+        help="where the dataset comes from in the datalake, to keep with the model",
     )
 
     args = parser.parse_args()
