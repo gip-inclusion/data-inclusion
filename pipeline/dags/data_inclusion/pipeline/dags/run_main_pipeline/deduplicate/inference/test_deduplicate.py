@@ -2,6 +2,7 @@ import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import bundle, records
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference.deduplicate import (  # noqa: E501
+    InvalidResultsError,
     deduplicate,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
@@ -139,3 +140,31 @@ def test_deduplicate_with_the_committed_model(telephones):
             "score": pytest.approx(0.99, abs=0.02),
         },
     ]
+
+
+@pytest.mark.parametrize(
+    ("clusters", "message"),
+    [
+        pytest.param(
+            [
+                Cluster(members=("a", "b"), scores=(0.9, 0.9)),
+                Cluster(members=("b", "c"), scores=(0.9, 0.9)),
+            ],
+            "1 structures are in several clusters",
+            id="a structure in two clusters",
+        ),
+        pytest.param(
+            [Cluster(members=("a", "b"), scores=(0.9, float("nan")))],
+            "1 rows have no score",
+            id="a missing score",
+        ),
+    ],
+)
+def test_deduplicate_refuses_invalid_results(
+    fake_matcher_factory, structure_factory, clusters, message
+):
+    with pytest.raises(InvalidResultsError, match=message):
+        deduplicate(
+            data=[structure_factory(id=id_) for id_ in ["a", "b", "c"]],
+            matcher=fake_matcher_factory(clusters=clusters),
+        )

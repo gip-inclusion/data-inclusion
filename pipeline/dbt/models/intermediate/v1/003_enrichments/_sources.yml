@@ -10,15 +10,10 @@ sources:
           Structures that have at least one duplicate, with their cluster.
           Written by the `int__resultats_deduplication_v1` airflow task and replaced on every run.
           Not used by any model yet: `int__doublons_structures_v1` still comes from `processings.deduplicate`.
+          It has no data tests for now: the main pipeline builds this directory, and would run them on
+          a table it does not write. The task checks its results itself before writing them.
         columns:
           - name: structure_id
-            data_tests:
-              - not_null
-              - unique
           - name: cluster_id
             description: The smallest `structure_id` of the cluster. To be treated as opaque.
-            data_tests:
-              - not_null
           - name: score
-            data_tests:
-              - not_null
