@@ -153,6 +153,27 @@ def summary(
         ),
     ]
 
+    honest = selection.out_of_fold(folds=evaluation.folds, target=target)
+    if honest is not None:
+        parts += [
+            "### With the threshold chosen out of fold",
+            "The selected threshold is chosen on the figures above, which flatters"
+            " them: among several candidates, the one that passes is partly the one"
+            " these labels favour. Below, each fold is judged at the threshold the"
+            " other folds select, so no label serves both to choose and to judge."
+            " This is the figure to quote. The selection itself uses the table above.",
+            _table(
+                header=[*METRICS_HEADER, "unsure merged", "thresholds chosen"],
+                rows=[
+                    [
+                        *_metrics(honest.result.counts),
+                        honest.result.unsure_merged,
+                        ", ".join(str(threshold) for threshold in honest.thresholds),
+                    ]
+                ],
+            ),
+        ]
+
     duplicates = {pair for pair in evaluation.pairs if label_by_pair[pair] == lbl.MATCH}
     missed = sorted(duplicates - evaluation.candidates_blocking.compared)
     parts += [

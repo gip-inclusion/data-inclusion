@@ -122,7 +122,7 @@ memory, set `TMPDIR` to a directory on disk.
 | `label --pairs <file>` | Shows each pair of a batch side by side and asks for a verdict. `labels.json` is saved after each answer: a session can be stopped and resumed. |
 | `show` | Prints labels with the two structures they are about, side by side. Filters add up: `--label`, `--source`, `--stratum`, `--date`, `--id`, `--pairs <file>`. The output holds data from the structures. |
 | `evaluate --out <directory>` | Measures candidate models against the labels and writes `summary.md` (figures and ids only) and `detail.txt` (data from the structures, not to be shared). Changes nothing. |
-| `train --out <directory>` | Runs `evaluate`, fits the best candidate on all the labels, **overwrites `model/`**, and writes `diff_pairs.json`: the pairs the new model merges and the committed one did not, and the reverse. |
+| `train --out <directory> --dataset-key <key>` | Runs `evaluate`, fits the best candidate on all the labels, **overwrites `model/`**, and writes `diff_pairs.json`: the pairs the new model merges and the committed one did not, and the reverse. The key says where the dataset comes from in the datalake: it is kept with the model. |
 
 ### How candidates are measured
 
@@ -134,6 +134,10 @@ memory, set `TMPDIR` to a directory on disk.
 - A candidate qualifies when the lower bound of its precision interval reaches the target (0.98):
   a false duplicate hides a structure, a missed one only shows it twice. Among those, the one
   with the best recall is selected.
+- The figures of the selected threshold are flattered: among several candidates, the one that
+  passes is partly the one these labels favour. The report gives a second figure, where each
+  fold is judged at the threshold the other folds select, so that no label serves both to choose
+  and to judge. That one is the figure to quote; both are kept in `metadata.json`.
 - The committed model and the rule "same SIRET" are measured on the same pairs, for reference.
 
 Labelled pairs are not a random sample of what a model merges: they were drawn from what the

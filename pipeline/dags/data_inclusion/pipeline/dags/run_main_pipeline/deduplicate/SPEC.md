@@ -140,8 +140,13 @@ It also derives what the model compares and the source does not give as such:
 
 Written by the task in `public_intermediate`, fully replaced on every run in one transaction, with
 explicit column types so that an empty result still creates it. Declared in the existing
-`python_models` dbt source (`003_enrichments/_sources.yml`), with `not_null` and `unique` on
-`structure_id`.
+`python_models` dbt source (`003_enrichments/_sources.yml`).
+
+Until the switch (§11), that declaration carries no data test: the main pipeline builds the
+directory it is in, and would run them on a table it does not write, which does not exist before
+the shadow DAG has run. The step checks its own results instead, before they are written:
+`structure_id` unique, no missing value. The `not_null` and `unique` tests come back with the
+switch, when the task runs in the main pipeline, upstream of what reads the table.
 
 Columns: `structure_id, cluster_id, score`. Singletons excluded.
 
@@ -205,8 +210,8 @@ names, which the model then holds, for no measurable gain.
   request shows what changed. Fitting never reads it: the variables, the blocking rules and the
   exclusions of the next model are in the code. Loading reads the algorithm, the threshold and
   the exclusions. A test checks that the committed file says what is in `matcher.bin`.
-- `metadata.json`: dataset key, labels hash + counts, git sha of the training code, library
-  versions, headline metrics.
+- `metadata.json`: dataset key, labels hash + counts, commit of the training code and whether
+  it had uncommitted changes, library versions, metrics with the threshold they are for.
 
 Rules
 
@@ -234,9 +239,9 @@ It does not know about dbt or Airflow.
 `int__resultats_deduplication_v1` in `deduplicate/tasks.py`, written like
 `int__resultats_geocodage_v1`:
 
-- `@task.virtualenv` with `requirements/tasks/requirements.txt`;
+- `@task.virtualenv` with `requirements/tasks/requirements.txt`, and a time limit of one hour;
 - reads `public_intermediate.int__structures_v1`, joined to `int__adresses_v1`, through
-  `PostgresHook(postgres_conn_id="pg")`, as polars;
+  `PostgresHook(postgres_conn_id="pg")`, as plain rows;
 - loads the model with `bundle.load()`, which returns the matcher and the exclusions stored with
   it, and calls `deduplicate(data=..., matcher=..., exclusions=...)`;
 - writes the outputs table with `if_table_exists="replace"`, inside one transaction, with an
@@ -244,7 +249,10 @@ It does not know about dbt or Airflow.
 
 The task starts dedupe's worker processes with `fork`: Airflow runs a virtualenv task from a
 generated script without a `__main__` guard, and with the default start method of Python 3.14
-(forkserver) every worker would run that script, hence the whole task, again.
+(forkserver) every worker would run that script, hence the whole task, again. A forked worker
+only keeps the thread that forked it, and can wait forever for a lock another thread held: so
+nothing that starts threads runs before the workers do. The structures are read without polars,
+which only writes the results, and the time limit turns a worker that hangs into a failed run.
 
 The task keeps no state between runs, and needs no network access and no credentials beyond the
 warehouse connection. The wrapper has no unit test: it is checked by a real DAG run, or by calling
@@ -297,6 +305,9 @@ dbt_build_finals -> int__resultats_deduplication_v1 -> dbt_build_deduplicate -> 
   qualifies when the lower bound of its precision interval reaches the target (0.98), since
   false duplicates cost more than missed ones; among those, the one with the best recall is
   selected. When none qualifies, `train` leaves the model as it is.
+- **Two figures**: the selected threshold is chosen on the figures it is reported with, which
+  flatters them. The report also judges each fold at the threshold the other folds select, at
+  no extra fit: that figure is the one to quote. Selection still uses the first.
 - **Blocking**: the report gives the number of pairs a model compares and lists the labelled
   duplicates it never compares, which no threshold can find.
 - **Baseline always reported**: the "same SIRET" rule. dedupe must beat it to justify itself.
@@ -391,12 +402,14 @@ temporary DAG and read by nothing.
    Same model on both sides, so any difference in output comes from the new code path.
 3. Add the task and declare `int__resultats_deduplication_v1` in the `python_models` source.
    - It runs in its own temporary DAG, `shadow_deduplicate_structures`, once a day, rather than
-     on every hourly execution of `run_main_pipeline`. It deduplicates whatever
+     on every hourly execution of `run_main_pipeline`, and at 03:30, not on the hour, when
+     `run_main_pipeline` rebuilds the tables it reads. It deduplicates whatever
      `int__structures_v1` holds when it starts.
    - `run_main_pipeline` is not modified: if the task fails or is slow, marts and the API are
      unaffected.
    - `int__doublons_structures_v1` still calls the UDF. No dbt model, mart or API code reads the
-     source. The source declaration is the only dbt change.
+     source. The source declaration is the only dbt change, and it carries no data test, so that
+     the main pipeline never depends on the shadow table (§3).
    - The UDF, `datawarehouse/` image and `deduplication/` stay untouched.
 
 4. Parity check, done locally since phases 1 and 2 ship in one pull request (the first production
@@ -436,9 +449,9 @@ production model merges 17,000.
    - the task succeeds on every run, within an acceptable duration and memory;
    - the differences with `int__doublons_structures_v1` are now expected (different model): pairs
      gained/lost are reviewed on a sample and judged an improvement;
-   - the source's data tests pass (`not_null`, `unique` on `structure_id`), and a query on the
-     outputs table shows cluster sizes within the bounds the consumer's tests enforce (20 warn,
-     50 error).
+   - the step's own checks pass (`structure_id` unique, no missing value: it fails otherwise),
+     and a query on the outputs table shows cluster sizes within the bounds the consumer's tests
+     enforce (20 warn, 50 error).
 
 ### Phase 4: switch
 

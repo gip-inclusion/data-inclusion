@@ -1,6 +1,7 @@
 """Choosing the parameters of a model, and comparing it with the previous one."""
 
 import random
+from dataclasses import dataclass
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Pair
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
@@ -8,6 +9,7 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import 
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluation import (  # noqa: E501
     Result,
+    pool,
 )
 
 # a false duplicate hides a structure, a missed one only shows it twice
@@ -38,6 +40,8 @@ def select(
         key: result
         for key, result in candidates.items()
         if result.counts.precision is not None
+        # without a known duplicate there is no recall to rank on
+        and result.counts.recall is not None
         and result.counts.precision_interval[0] >= target
     }
     if len(qualifying) == 0:
@@ -55,6 +59,56 @@ def select(
         return (counts.recall, counts.precision_interval[0], -threshold)
 
     return max(qualifying, key=rank)
+
+
+@dataclass(frozen=True)
+class OutOfFold:
+    """What a model is worth when its threshold is chosen without looking at
+    the labels it is judged on."""
+
+    result: Result
+    # the threshold chosen for each fold, from the others
+    thresholds: tuple[float, ...]
+
+
+def out_of_fold(
+    *,
+    folds: dict[float, tuple[Result, ...]],
+    target: float = PRECISION_TARGET,
+) -> OutOfFold | None:
+    """Judge each fold at the threshold the other folds select.
+
+    `select` picks a threshold on the results it is then reported with: among
+    several candidates, the one that passes is partly the one these labels
+    favour. Here no label serves both to choose and to judge. It costs no
+    fit: the folds are those of the evaluation.
+
+    `folds` holds, by threshold, the result of each fold. When the other
+    folds select nothing, the highest threshold is taken, the most cautious.
+    """
+    n_folds = min((len(results) for results in folds.values()), default=0)
+    if n_folds < 2:
+        return None
+
+    thresholds, results = [], []
+    for index in range(n_folds):
+        others = {
+            threshold: pool(
+                results=[
+                    result
+                    for other, result in enumerate(fold_results)
+                    if other != index
+                ]
+            )
+            for threshold, fold_results in folds.items()
+        }
+        try:
+            threshold = select(candidates=others, target=target)
+        except NoQualifyingParametersError:
+            threshold = max(folds)
+        thresholds.append(threshold)
+        results.append(folds[threshold][index])
+    return OutOfFold(result=pool(results=results), thresholds=tuple(thresholds))
 
 
 def usable_labels(*, labels: list[dict], ids: set[str]) -> list[dict]:

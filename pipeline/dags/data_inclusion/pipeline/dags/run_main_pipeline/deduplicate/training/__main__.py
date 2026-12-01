@@ -190,9 +190,9 @@ def evaluate(args: argparse.Namespace) -> None:
     _evaluate(args)
 
 
-def _git_sha() -> str:
+def _git(*arguments: str) -> str:
     return subprocess.run(
-        ["git", "rev-parse", "HEAD"],
+        ["git", *arguments],
         cwd=Path(__file__).parent,
         capture_output=True,
         text=True,
@@ -200,7 +200,31 @@ def _git_sha() -> str:
     ).stdout.strip()
 
 
+def _git_state() -> dict[str, Any]:
+    """The commit a model is fitted from, and whether the code differs from it.
+
+    With uncommitted changes, the commit alone does not say what code fitted
+    the model.
+    """
+    return {
+        "git_sha": _git("rev-parse", "HEAD"),
+        "git_dirty": _git("status", "--porcelain", "--untracked-files=no") != "",
+    }
+
+
+def _metrics(counts: evaluation.Counts) -> dict[str, Any]:
+    return {
+        "precision": counts.precision,
+        "precision_interval": counts.precision_interval,
+        "recall": counts.recall,
+        "recall_interval": counts.recall_interval,
+        "f_half": counts.f_half,
+    }
+
+
 def train(args: argparse.Namespace) -> None:
+    # first: outside a git checkout, this fails before the long work, not after
+    git_state = _git_state()
     context = _evaluate(args)
     result, prepared, log = context["evaluation"], context["prepared"], context["log"]
     if context["selected"] is None:
@@ -220,6 +244,7 @@ def train(args: argparse.Namespace) -> None:
     changes = selection.diff(old=result.committed_pairs, new=new_pairs)
 
     counts = result.candidates[threshold].counts
+    honest = selection.out_of_fold(folds=result.folds, target=args.precision_target)
     bundle.save(
         matcher=matcher,
         exclusions=records.EXCLUSIONS,
@@ -229,14 +254,20 @@ def train(args: argparse.Namespace) -> None:
                 "sha256": hashlib.sha256(args.labels.read_bytes()).hexdigest(),
                 "counts": dict(Counter(label["label"] for label in context["labels"])),
             },
-            "git_sha": _git_sha(),
+            **git_state,
             # on held-out labels, by models fitted with the same parameters
             "metrics": {
-                "precision": counts.precision,
-                "precision_interval": counts.precision_interval,
-                "recall": counts.recall,
-                "recall_interval": counts.recall_interval,
-                "f_half": counts.f_half,
+                "threshold": threshold,
+                "folds": args.folds,
+                # the threshold was chosen on these
+                **_metrics(counts),
+                # and not on these: each fold at the threshold the others select
+                "out_of_fold": None
+                if honest is None
+                else {
+                    "thresholds": list(honest.thresholds),
+                    **_metrics(honest.result.counts),
+                },
             },
         },
         path=args.model,
@@ -345,11 +376,15 @@ def main() -> None:
         help="a file of pairs, like a batch: the labels of these pairs",
     )
 
-    for function, help in [
-        (evaluate, "measure candidate models against the labels, and write a report"),
-        (train, "evaluate, then replace the model with the best candidate"),
-    ]:
-        command = add_command(function, help=help)
+    evaluate_command = add_command(
+        evaluate,
+        help="measure candidate models against the labels, and write a report",
+    )
+    train_command = add_command(
+        train,
+        help="evaluate, then replace the model with the best candidate",
+    )
+    for command in [evaluate_command, train_command]:
         command.add_argument(
             "--out",
             type=Path,
@@ -372,15 +407,15 @@ def main() -> None:
             default=selection.PRECISION_TARGET,
             help="what the lower bound of a candidate's precision must reach",
         )
-    # the last command added is `train`
-    command.add_argument(
+    train_command.add_argument(
         "--model",
         type=Path,
         default=bundle.MODEL_PATH,
         help="where to write the model (default: over the committed one)",
     )
-    command.add_argument(
+    train_command.add_argument(
         "--dataset-key",
+        required=True,
         help="where the dataset comes from in the datalake, to keep with the model",
     )
 

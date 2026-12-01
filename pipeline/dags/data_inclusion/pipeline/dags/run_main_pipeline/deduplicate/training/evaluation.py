@@ -268,6 +268,8 @@ class Evaluation:
     n_folds: int
     # by threshold: matchers fitted on the other folds
     candidates: dict[float, Result]
+    # the same before the folds are added up: by threshold, one result per fold
+    folds: dict[float, tuple[Result, ...]]
     # what the candidates compare. the most pairs of any fold, and the
     # labelled pairs every fold compares
     candidates_blocking: Blocking
@@ -339,6 +341,7 @@ def run(
         candidates={
             key: pool(results=fold_results) for key, fold_results in results.items()
         },
+        folds={key: tuple(fold_results) for key, fold_results in results.items()},
         candidates_blocking=Blocking(
             pairs=max((fold.pairs for fold in blockings), default=0),
             compared=frozenset.intersection(*(fold.compared for fold in blockings))

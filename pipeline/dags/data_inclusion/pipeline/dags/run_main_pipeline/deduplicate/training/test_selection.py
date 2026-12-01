@@ -1,6 +1,7 @@
 import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
+    evaluation,
     labels,
     selection,
 )
@@ -83,3 +84,76 @@ def test_diff_batch():
     assert batch == selection.diff_batch(
         changes=changes, labelled={("c", "d")}, size=10
     )
+
+
+def test_select_leaves_out_candidates_without_known_duplicates():
+    candidates = {
+        # no `match` among the labels: nothing to rank it on
+        0.5: Result(counts=Counts(tn=300)),
+        0.6: Result(counts=Counts(tp=350, fp=0, fn=50)),
+        0.7: Result(counts=Counts(tp=300, fp=0, fn=100)),
+    }
+
+    assert selection.select(candidates=candidates, target=0.98) == 0.6
+
+
+def test_select_without_any_known_duplicate():
+    candidates = {
+        0.5: Result(counts=Counts(tn=300)),
+        0.6: Result(counts=Counts(tn=300)),
+    }
+
+    with pytest.raises(selection.NoQualifyingParametersError):
+        selection.select(candidates=candidates, target=0.98)
+
+
+def test_out_of_fold():
+    folds = {
+        # precise in the first fold only
+        0.5: (
+            Result(counts=Counts(tp=400, fp=0, fn=10), unsure_merged=3),
+            Result(counts=Counts(tp=300, fp=100, fn=10), unsure_merged=4),
+        ),
+        # precise in both, finds less
+        0.7: (
+            Result(counts=Counts(tp=300, fp=0, fn=110), unsure_merged=1),
+            Result(counts=Counts(tp=290, fp=0, fn=20), unsure_merged=2),
+        ),
+    }
+
+    honest = selection.out_of_fold(folds=folds, target=0.98)
+
+    # the second fold disqualifies 0.5 for the first one, which is judged at
+    # 0.7. the first fold selects 0.5 for the second one, where it does badly
+    assert honest.thresholds == (0.7, 0.5)
+    assert honest.result.counts == Counts(tp=600, fp=100, fn=120)
+    assert honest.result.unsure_merged == 5
+    # where selecting on all the labels would have reported no wrong merge
+    assert (
+        selection.select(
+            candidates={
+                threshold: evaluation.pool(results=list(results))
+                for threshold, results in folds.items()
+            },
+            target=0.98,
+        )
+        == 0.7
+    )
+
+
+def test_out_of_fold_when_the_other_folds_select_nothing():
+    folds = {
+        0.5: (Result(counts=Counts(tp=3, fp=3)), Result(counts=Counts(tp=3, fp=3))),
+        0.9: (Result(counts=Counts(tp=2, fp=1)), Result(counts=Counts(tp=2, fp=2))),
+    }
+
+    honest = selection.out_of_fold(folds=folds, target=0.98)
+
+    # the most cautious threshold
+    assert honest.thresholds == (0.9, 0.9)
+    assert honest.result.counts == Counts(tp=4, fp=3)
+
+
+def test_out_of_fold_needs_two_folds():
+    assert selection.out_of_fold(folds={0.5: (Result(),)}) is None
+    assert selection.out_of_fold(folds={}) is None

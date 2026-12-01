@@ -4,6 +4,7 @@ import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
     annotation,
+    labels,
 )
 
 PAIRS = [
@@ -197,3 +198,28 @@ def test_show(structures):
     assert "--- 1/2 --- match (stratum merged)" in shown
     assert "--- 2/2 --- distinct (date 2026-01-01)" in shown
     assert "nom a" in shown and "nom c" in shown
+
+
+def test_annotate_recognises_a_pair_written_in_the_other_order(run):
+    existing = [{"left": "a", "right": "b", "label": "distinct"}]
+
+    result, saved, output = run(
+        answers="m\n",
+        pairs=[{"left": "b", "right": "a"}],
+        existing=existing,
+    )
+
+    # it is not asked again, and its label is not replaced
+    assert "0 pairs to annotate (1 already labelled" in output
+    assert result == existing
+    assert saved == []
+
+
+def test_select_recognises_pairs_written_in_the_other_order(structures):
+    selected = annotation.select(
+        labels=LABELS,
+        structures=structures,
+        pairs={labels.key({"left": "c", "right": "b"})},
+    )
+
+    assert [(label["left"], label["right"]) for label in selected] == [("b", "c")]

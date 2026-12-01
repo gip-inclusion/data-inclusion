@@ -146,3 +146,19 @@ def test_write_invalid(tmp_path):
         labels.write(labels=[{"left": "b", "right": "a", "label": "match"}], path=path)
 
     assert not path.exists()
+
+
+def test_key_puts_ids_in_order():
+    assert labels.key({"left": "b", "right": "a"}) == ("a", "b")
+    assert labels.key({"left": "a", "right": "b"}) == ("a", "b")
+
+
+def test_write_replaces_the_file_at_once(tmp_path):
+    path = tmp_path / "labels.json"
+    labels.write(labels=[{"left": "a", "right": "b", "label": "match"}], path=path)
+
+    labels.write(labels=[{"left": "a", "right": "b", "label": "distinct"}], path=path)
+
+    assert [label["label"] for label in labels.load(path=path)] == ["distinct"]
+    # written aside then swapped in: nothing else is left behind
+    assert [file.name for file in tmp_path.iterdir()] == ["labels.json"]
