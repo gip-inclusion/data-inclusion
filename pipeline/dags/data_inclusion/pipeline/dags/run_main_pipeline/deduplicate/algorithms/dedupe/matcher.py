@@ -11,6 +11,7 @@ from dedupe.variables.string import crfEd
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Cluster,
+    MissingThresholdError,
     ScoredPair,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
@@ -27,9 +28,6 @@ NUM_CORES = 4
 # tens of thousands of structures in one group, which dedupe clusters in one
 # piece, in a memory that grows with the square of its size
 SCORE_FLOOR = 0.05
-
-# the type dedupe gives to scored pairs, for string ids
-SCORES_DTYPE = np.dtype([("pairs", "U256", 2), ("score", "f4")])
 
 
 def describe_variables(*, deduper: dedupe.StaticDedupe | dedupe.Dedupe) -> list[dict]:
@@ -119,17 +117,22 @@ class DedupeMatcher:
         pairs: list[ScoredPair],
         threshold: float | None = None,
     ) -> list[Cluster]:
+        threshold = self.threshold if threshold is None else threshold
+        if threshold is None:
+            raise MissingThresholdError(
+                "no threshold to cluster at: the matcher has none, and none was given"
+            )
         pairs = [pair for pair in pairs if pair.score >= SCORE_FLOOR]
         if len(pairs) == 0:
             return []
+        # the type dedupe gives to scored pairs, wide enough for the longest
+        # id: a narrower one would cut ids without a word
+        width = max(len(id_) for pair in pairs for id_ in (pair.left, pair.right))
         scores = np.array(
             [((pair.left, pair.right), pair.score) for pair in pairs],
-            dtype=SCORES_DTYPE,
+            dtype=np.dtype([("pairs", f"U{width}", 2), ("score", "f4")]),
         )
-        clusters = self.deduper.cluster(
-            scores,
-            threshold=self.threshold if threshold is None else threshold,
-        )
+        clusters = self.deduper.cluster(scores, threshold=threshold)
         return [
             Cluster(
                 members=tuple(str(member) for member in members),

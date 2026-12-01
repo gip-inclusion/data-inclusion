@@ -12,6 +12,12 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe.matcher import (  # noqa: E501
     DedupeMatcher,
 )
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.conftest import (
+    ScoringMatcher,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    MissingThresholdError,
+)
 
 INSTALLED = {"dedupe": "3.0.3", "scikit-learn": "1.9.1"}
 
@@ -77,3 +83,29 @@ def test_load_incompatible_model(tmp_path):
 
     with pytest.raises(bundle.IncompatibleBundleError):
         bundle.load(path=path)
+
+
+def test_load_model_without_recorded_versions(tmp_path, caplog):
+    path = tmp_path / "model"
+    shutil.copytree(bundle.MODEL_PATH, path)
+    metadata = json.loads((path / "metadata.json").read_text())
+    del metadata["versions"]
+    (path / "metadata.json").write_text(json.dumps(metadata))
+
+    with caplog.at_level(logging.WARNING):
+        bundle.load(path=path)
+
+    # it cannot be checked, which is said, and it is loaded
+    assert len(caplog.messages) == len(bundle.PINNED_LIBRARIES)
+
+
+def test_save_refuses_a_matcher_without_threshold(tmp_path):
+    with pytest.raises(MissingThresholdError):
+        bundle.save(
+            matcher=ScoringMatcher(scores={}),
+            exclusions=records.Exclusions(),
+            metadata={},
+            path=tmp_path / "model",
+        )
+
+    assert not (tmp_path / "model").exists()

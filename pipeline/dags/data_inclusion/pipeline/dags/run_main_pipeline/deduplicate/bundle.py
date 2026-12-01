@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import algorithms
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Matcher
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    Matcher,
+    MissingThresholdError,
+)
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import (
     Exclusions,
 )
@@ -98,9 +101,12 @@ def save(
     `metadata` says where the model comes from. The versions of the libraries
     are added here.
     """
+    params = to_params(matcher=matcher, exclusions=exclusions)
+    # such a bundle would load, and fail at its first prediction
+    if params["threshold"] is None:
+        raise MissingThresholdError("a matcher is saved with its threshold")
     path.mkdir(parents=True, exist_ok=True)
     matcher.save(path=path / "matcher.bin")
-    params = to_params(matcher=matcher, exclusions=exclusions)
     metadata = {**metadata, "versions": installed_versions()}
     for name, content in [("params.json", params), ("metadata.json", metadata)]:
         (path / name).write_text(
@@ -112,7 +118,10 @@ def load(*, path: Path = MODEL_PATH) -> Bundle:
     params = json.loads((path / "params.json").read_text())
     metadata = json.loads((path / "metadata.json").read_text())
 
-    check_versions(recorded=metadata["versions"], installed=installed_versions())
+    check_versions(
+        recorded=metadata.get("versions", {}),
+        installed=installed_versions(),
+    )
 
     matcher = algorithms.matcher_class(algorithm=params["algorithm"]).load(
         path=path / "matcher.bin",

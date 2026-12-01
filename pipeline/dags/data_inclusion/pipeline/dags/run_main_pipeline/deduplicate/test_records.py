@@ -56,8 +56,13 @@ def test_prepare(structure_factory):
         ),
         pytest.param(
             {"latitude": float("nan"), "longitude": 4.8},
-            {"location": [0.0, 4.8]},
-            id="nan coordinate",
+            {"location": [0.0, 0.0]},
+            id="one coordinate without the other is no location",
+        ),
+        pytest.param(
+            {"latitude": 46.3, "longitude": None},
+            {"location": [0.0, 0.0]},
+            id="a latitude without a longitude",
         ),
         pytest.param(
             {"siret": None},
@@ -193,6 +198,13 @@ def test_prepare_values(structure_factory, overrides, expected):
     [
         pytest.param({}, records.Exclusions(), True, id="kept by default"),
         pytest.param({"nom": None}, records.Exclusions(), False, id="no name"),
+        pytest.param({"nom": "   "}, records.Exclusions(), False, id="blank name"),
+        pytest.param(
+            {"nom": "🙂"},
+            records.Exclusions(),
+            False,
+            id="a name that is empty once cleaned",
+        ),
         pytest.param(
             {"id": "x" * 10},
             records.Exclusions(max_id_length=10),
