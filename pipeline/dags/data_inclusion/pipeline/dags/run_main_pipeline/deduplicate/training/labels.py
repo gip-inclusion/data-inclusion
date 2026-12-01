@@ -6,6 +6,7 @@ judged (`date`). No data from the structures is stored, only their ids.
 """
 
 import json
+import os
 from pathlib import Path
 
 LABELS_PATH = Path(__file__).parent / "labels.json"
@@ -24,7 +25,13 @@ class InvalidLabelsError(Exception):
 
 
 def key(label: dict) -> tuple[str, str]:
-    return (label["left"], label["right"])
+    """The pair a label is about, the smallest id first.
+
+    Labels are stored in that order, but a pair written by hand may not be:
+    it must still be recognised as the same pair.
+    """
+    left, right = sorted((label["left"], label["right"]))
+    return (left, right)
 
 
 def make(*, left: str, right: str, label: str, **extra: str) -> dict:
@@ -74,4 +81,8 @@ def write(*, labels: list[dict], path: Path = LABELS_PATH) -> None:
     """Write the labels sorted, one per line, so that changes are easy to review."""
     validate(labels=labels)
     lines = [json.dumps(label, ensure_ascii=False) for label in sorted(labels, key=key)]
-    path.write_text("[\n" + ",\n".join(lines) + "\n]\n")
+    # written aside, then swapped in: an interrupted write leaves the labels
+    # as they were, where it would have left half a file
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text("[\n" + ",\n".join(lines) + "\n]\n")
+    os.replace(temporary, path)

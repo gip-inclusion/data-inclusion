@@ -31,6 +31,16 @@ def evaluation():
             ),
             0.7: Result(counts=Counts(tp=2, fp=1, fn=2, tn=2)),
         },
+        folds={
+            0.5: (
+                Result(counts=Counts(tp=20, tn=3), unsure_merged=1),
+                Result(counts=Counts(tp=20, tn=3), unsure_merged=2),
+            ),
+            0.7: (
+                Result(counts=Counts(tp=10, fn=10, tn=3)),
+                Result(counts=Counts(tp=10, fn=10, tn=3)),
+            ),
+        },
         candidates_blocking=Blocking(
             pairs=1200,
             compared=frozenset({("a", "b"), ("c", "d")}),
@@ -67,6 +77,8 @@ def test_summary(evaluation):
     assert "| same SIRET | 1.000 |" in summary
     assert "| 0.5 | 1.000 | 0.510 to 1.000 | 1.000 |" in summary
     assert "| 30 | 1 | 0 | **selected** |" in summary
+    # each fold at the threshold the other one selects, added up
+    assert "| 40 | 0 | 0 | 6 | 3 | 0.5, 0.5 |" in summary
     # of the two labelled duplicates
     assert "| committed model | 900 | 0 |" in summary
     assert "| candidates | 1200 | 1 |" in summary
@@ -89,7 +101,8 @@ def test_summary_without_selection(evaluation):
     )
 
     assert "No candidate reaches a precision of 0.98." in summary
-    assert "selected" not in summary
+    assert "**selected**" not in summary
+    assert "## Selected" not in summary
 
 
 def test_diff_summary():
