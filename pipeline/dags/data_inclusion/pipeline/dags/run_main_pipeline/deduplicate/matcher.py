@@ -48,6 +48,10 @@ def to_pairs(*, clusters: list[Cluster]) -> set[Pair]:
     }
 
 
+class MissingThresholdError(Exception):
+    """A matcher cannot cluster, or be saved, without a threshold."""
+
+
 class Matcher(Protocol):
     """A fitted model, that finds duplicates among structures."""
 

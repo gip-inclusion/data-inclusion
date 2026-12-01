@@ -193,8 +193,15 @@ def _domains(*domains: str | None) -> tuple[str, ...] | None:
     return known or None
 
 
-def _coordinate(value: Any) -> float:
-    return 0.0 if _is_missing(value) else float(value)
+def _location(*, latitude: Any, longitude: Any) -> list[float]:
+    """Where a structure is, or (0.0, 0.0), which dedupe treats as missing.
+
+    One coordinate without the other is no location: with a zero for the
+    missing one, it would be a point on the equator or the Greenwich meridian.
+    """
+    if _is_missing(latitude) or _is_missing(longitude):
+        return [0.0, 0.0]
+    return [float(latitude), float(longitude)]
 
 
 def _prepare_one(structure: dict[str, Any]) -> Record:
@@ -213,11 +220,10 @@ def _prepare_one(structure: dict[str, Any]) -> Record:
         "nom_mots": _name_words(nom=nom, commune=commune),
         "commune": commune,
         "adresse": _clean(structure["adresse"]),
-        # missing coordinates are (0.0, 0.0), which dedupe treats as missing
-        "location": [
-            _coordinate(structure["latitude"]),
-            _coordinate(structure["longitude"]),
-        ],
+        "location": _location(
+            latitude=structure["latitude"],
+            longitude=structure["longitude"],
+        ),
         "code_postal": structure["code_postal"],
         "code_insee": structure["code_insee"],
         # the codes of a verified address have no typo: two different ones
@@ -264,5 +270,10 @@ def prepare(
             continue
         if structure["source"] in exclusions.sources:
             continue
-        records[structure["id"]] = _prepare_one(structure)
+        record = _prepare_one(structure)
+        # a name can be empty once cleaned: spaces, or characters without a
+        # latin equivalent. two such names would be compared as the same one
+        if record["nom"] is None:
+            continue
+        records[structure["id"]] = record
     return records

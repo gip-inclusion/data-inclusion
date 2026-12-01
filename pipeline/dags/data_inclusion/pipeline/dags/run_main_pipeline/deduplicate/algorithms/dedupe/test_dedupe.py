@@ -10,7 +10,11 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe import (  # noqa: E501
     fitting,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import to_pairs
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    MissingThresholdError,
+    ScoredPair,
+    to_pairs,
+)
 
 WORDS = [
     "association",
@@ -215,3 +219,28 @@ def test_fitted_variables(structures, training_labels):
         {"type": "Interaction", "fields": ["nom_mots", "adresse"]},
         {"type": "Interaction", "fields": ["nom_mots", "code_insee_verifie"]},
     ]
+
+
+def test_cluster_pairs_without_threshold(structures, training_labels):
+    matcher = fitting.fit(
+        records=records.prepare(structures=structures),
+        labels=training_labels,
+    )
+
+    with pytest.raises(MissingThresholdError):
+        matcher.cluster_pairs(pairs=[ScoredPair(left="a", right="b", score=0.9)])
+
+
+def test_cluster_pairs_keeps_long_ids(structures, training_labels):
+    matcher = fitting.fit(
+        records=records.prepare(structures=structures),
+        labels=training_labels,
+        threshold=0.5,
+    )
+    left, right = "a" * 300, "b" * 300
+
+    clusters = matcher.cluster_pairs(
+        pairs=[ScoredPair(left=left, right=right, score=0.9)]
+    )
+
+    assert [sorted(cluster.members) for cluster in clusters] == [[left, right]]
