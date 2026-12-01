@@ -1,12 +1,17 @@
 {
   "algorithm": "dedupe",
-  "threshold": 0.56,
+  "threshold": 0.8,
   "variables": [
     {
       "type": "String",
       "field": "nom",
       "has_missing": false,
       "crf": true
+    },
+    {
+      "type": "Set",
+      "field": "nom_mots",
+      "has_missing": true
     },
     {
       "type": "String",
@@ -31,15 +36,25 @@
     {
       "type": "ShortString",
       "field": "code_insee",
-      "has_missing": false
+      "has_missing": true
     },
     {
-      "type": "ShortString",
+      "type": "Exact",
+      "field": "code_postal_verifie",
+      "has_missing": true
+    },
+    {
+      "type": "Exact",
+      "field": "code_insee_verifie",
+      "has_missing": true
+    },
+    {
+      "type": "Exact",
       "field": "siren",
       "has_missing": true
     },
     {
-      "type": "ShortString",
+      "type": "Exact",
       "field": "siret",
       "has_missing": true
     },
@@ -54,21 +69,14 @@
       "has_missing": true
     },
     {
-      "type": "ShortString",
+      "type": "Set",
+      "field": "domaines",
+      "has_missing": true
+    },
+    {
+      "type": "Exact",
       "field": "source",
       "has_missing": false
-    },
-    {
-      "type": "DateTime",
-      "field": "date_maj",
-      "has_missing": false
-    },
-    {
-      "type": "Interaction",
-      "fields": [
-        "siret",
-        "siren"
-      ]
     },
     {
       "type": "Interaction",
@@ -79,11 +87,31 @@
         "code_postal",
         "code_insee"
       ]
+    },
+    {
+      "type": "Interaction",
+      "fields": [
+        "nom_mots",
+        "adresse"
+      ]
+    },
+    {
+      "type": "Interaction",
+      "fields": [
+        "nom_mots",
+        "code_insee_verifie"
+      ]
     }
   ],
   "predicates": [
-    "TfidfTextCanopyPredicate: (0.8, adresse)",
-    "SimplePredicate: (hundredIntegersOddPredicate, siret)"
+    "SimplePredicate: (wholeFieldPredicate, siret)",
+    "(SimplePredicate: (wholeFieldPredicate, siren), SimplePredicate: (wholeFieldPredicate, code_postal))",
+    "(SimplePredicate: (wholeFieldPredicate, telephone), SimplePredicate: (wholeFieldPredicate, code_postal))",
+    "SimplePredicate: (wholeFieldPredicate, courriel)",
+    "(SimplePredicate: (commonSetElementPredicate, domaines), SimplePredicate: (wholeFieldPredicate, code_postal))",
+    "(SimplePredicate: (fingerprint, adresse), SimplePredicate: (wholeFieldPredicate, code_postal))",
+    "(SimplePredicate: (commonTwoElementsPredicate, nom_mots), SimplePredicate: (wholeFieldPredicate, code_postal))",
+    "(SimplePredicate: (fingerprint, nom), SimplePredicate: (fingerprint, commune))"
   ],
   "exclusions": {
     "max_id_length": 256,
