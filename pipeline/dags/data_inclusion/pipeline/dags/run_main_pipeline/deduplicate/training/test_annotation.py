@@ -148,3 +148,52 @@ def test_render_wraps_long_values(structure_factory):
     )
 
     assert max(len(line) for line in rendered.splitlines()) <= 120
+
+
+LABELS = [
+    {"left": "a", "right": "b", "label": "match", "stratum": "merged"},
+    {"left": "a", "right": "c", "label": "distinct", "date": "2026-01-01"},
+    {"left": "b", "right": "c", "label": "unsure"},
+    {"left": "a", "right": "gone", "label": "match"},
+]
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        pytest.param({}, [("a", "b"), ("a", "c"), ("b", "c")], id="all, but missing"),
+        pytest.param({"values": ["match", "unsure"]}, [("a", "b"), ("b", "c")]),
+        pytest.param({"strata": ["merged"]}, [("a", "b")], id="stratum"),
+        pytest.param({"dates": ["2026-01-01"]}, [("a", "c")], id="date"),
+        pytest.param({"ids": ["c"]}, [("a", "c"), ("b", "c")], id="structure"),
+        pytest.param({"pairs": {("b", "c")}}, [("b", "c")], id="pairs"),
+        pytest.param({"sources": ["dora"]}, [("a", "b")], id="within a source"),
+        pytest.param(
+            {"sources": ["dora", "soliguide"]},
+            [("a", "b"), ("a", "c"), ("b", "c")],
+            id="within and between sources",
+        ),
+        pytest.param({"sources": ["dora"], "values": ["unsure"]}, [], id="both"),
+    ],
+)
+def test_select(structure_factory, filters, expected):
+    structures = {
+        "a": structure_factory(id="a", source="dora"),
+        "b": structure_factory(id="b", source="dora"),
+        "c": structure_factory(id="c", source="soliguide"),
+    }
+
+    selected = annotation.select(labels=LABELS, structures=structures, **filters)
+
+    assert [(label["left"], label["right"]) for label in selected] == expected
+
+
+def test_show(structures):
+    output = io.StringIO()
+
+    annotation.show(labels=LABELS[:2], structures=structures, output=output)
+
+    shown = output.getvalue()
+    assert "--- 1/2 --- match (stratum merged)" in shown
+    assert "--- 2/2 --- distinct (date 2026-01-01)" in shown
+    assert "nom a" in shown and "nom c" in shown

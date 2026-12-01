@@ -13,31 +13,30 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training.evaluat
 def test_select():
     candidates = {
         # precise, misses many duplicates
-        (0.9, 0.7): Result(counts=Counts(tp=300, fp=0, fn=100)),
+        0.7: Result(counts=Counts(tp=300, fp=0, fn=100)),
         # precise, misses fewer
-        (0.9, 0.5): Result(counts=Counts(tp=350, fp=0, fn=50)),
+        0.5: Result(counts=Counts(tp=350, fp=0, fn=50)),
         # misses fewest, not precise enough
-        (0.9, 0.3): Result(counts=Counts(tp=390, fp=10, fn=10)),
+        0.3: Result(counts=Counts(tp=390, fp=10, fn=10)),
         # merges nothing
-        (0.9, 0.9): Result(counts=Counts(fn=400)),
+        0.9: Result(counts=Counts(fn=400)),
     }
 
-    assert selection.select(candidates=candidates, target=0.98) == (0.9, 0.5)
+    assert selection.select(candidates=candidates, target=0.98) == 0.5
 
 
 def test_select_between_equals():
     candidates = {
-        (1.0, 0.5): Result(counts=Counts(tp=350, fp=0, fn=50)),
-        (0.9, 0.6): Result(counts=Counts(tp=350, fp=0, fn=50)),
-        (0.9, 0.5): Result(counts=Counts(tp=350, fp=0, fn=50)),
-        (0.8, 0.5): Result(counts=Counts(tp=350, fp=1, fn=50)),
+        0.6: Result(counts=Counts(tp=350, fp=0, fn=50)),
+        0.5: Result(counts=Counts(tp=350, fp=0, fn=50)),
+        0.4: Result(counts=Counts(tp=350, fp=1, fn=50)),
     }
 
-    assert selection.select(candidates=candidates, target=0.98) == (0.9, 0.5)
+    assert selection.select(candidates=candidates, target=0.98) == 0.5
 
 
 def test_select_without_qualifying_parameters():
-    candidates = {(0.9, 0.5): Result(counts=Counts(tp=297, fp=3, fn=0))}
+    candidates = {0.5: Result(counts=Counts(tp=297, fp=3, fn=0))}
 
     with pytest.raises(selection.NoQualifyingParametersError, match="0.971"):
         selection.select(candidates=candidates, target=0.98)

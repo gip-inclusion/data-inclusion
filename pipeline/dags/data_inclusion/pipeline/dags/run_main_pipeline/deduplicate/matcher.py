@@ -88,9 +88,9 @@ class Matcher(Protocol):
 class Fit(Protocol):
     """Learn from pairs labelled `match` or `distinct`.
 
-    Labels must refer to structures that are in the records. `recall` and
-    `threshold` are the two parameters a human or a search chooses: how wide
-    the matcher looks for candidate pairs, and the score above which it merges.
+    Labels must refer to structures that are in the records. `threshold` is
+    the parameter a human or a search chooses: the score above which the
+    matcher merges.
     """
 
     def __call__(
@@ -98,6 +98,5 @@ class Fit(Protocol):
         *,
         records: dict[str, Record],
         labels: list[dict],
-        recall: float,
         threshold: float | None = None,
     ) -> Matcher: ...

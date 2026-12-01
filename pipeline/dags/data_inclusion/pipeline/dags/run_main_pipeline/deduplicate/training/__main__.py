@@ -84,6 +84,27 @@ def label(args: argparse.Namespace) -> None:
     print(f"\n{len(after) - len(before)} labels added to {args.labels}")
 
 
+def show(args: argparse.Namespace) -> None:
+    structures = {
+        structure["id"]: structure for structure in read_dataset(path=args.dataset)
+    }
+    all_labels = labels.load(path=args.labels)
+    selected = annotation.select(
+        labels=all_labels,
+        structures=structures,
+        values=args.label,
+        sources=args.source,
+        strata=args.stratum,
+        dates=args.date,
+        ids=args.id,
+        pairs=None
+        if args.pairs is None
+        else {labels.key(pair) for pair in json.loads(args.pairs.read_text())},
+    )
+    print(f"{len(selected)} labels of {len(all_labels)}")
+    annotation.show(labels=selected, structures=structures, output=sys.stdout)
+
+
 def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
     """Run the evaluation and write its report. Returns what `train` goes on with."""
     start = time.monotonic()
@@ -104,7 +125,6 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
         labels=all_labels,
         fit=fit,
         committed=model.matcher,
-        recalls=tuple(args.recalls),
         thresholds=tuple(args.thresholds),
         n_folds=args.folds,
         seed=args.seed,
@@ -131,22 +151,28 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
             label_by_pair=label_by_pair,
         )
     )
+    sections = {
+        "distinct structures merged by a candidate": sorted(
+            report.wrong_merges(evaluation=result, label_by_pair=label_by_pair)
+        ),
+    }
     if selected is not None:
         candidate = result.candidates[selected]
-        (args.out / "detail.txt").write_text(
-            report.detail(
-                sections={
-                    "merged by the candidate only": sorted(
-                        candidate.merged - result.committed.merged
-                    ),
-                    "merged by the committed model only": sorted(
-                        result.committed.merged - candidate.merged
-                    ),
-                },
-                structures={structure["id"]: structure for structure in structures},
-                label_by_pair=label_by_pair,
-            )
+        sections |= {
+            "merged by the selected candidate only": sorted(
+                candidate.merged - result.committed.merged
+            ),
+            "merged by the committed model only": sorted(
+                result.committed.merged - candidate.merged
+            ),
+        }
+    (args.out / "detail.txt").write_text(
+        report.detail(
+            sections=sections,
+            structures={structure["id"]: structure for structure in structures},
+            label_by_pair=label_by_pair,
         )
+    )
     print(f"report written to {args.out}")
 
     return {
@@ -179,22 +205,21 @@ def train(args: argparse.Namespace) -> None:
     result, prepared, log = context["evaluation"], context["prepared"], context["log"]
     if context["selected"] is None:
         sys.exit(
-            f"no parameters reach a precision of {args.precision_target}:"
+            f"no threshold reaches a precision of {args.precision_target}:"
             " the model is left as it is. See the report."
         )
-    recall, threshold = context["selected"]
+    threshold = context["selected"]
 
-    log(f"fitting on all labels, recall {recall}, threshold {threshold}")
+    log(f"fitting on all labels, threshold {threshold}")
     matcher = context["fit"](
         records=prepared,
         labels=selection.usable_labels(labels=context["labels"], ids=set(prepared)),
-        recall=recall,
         threshold=threshold,
     )
     new_pairs = to_pairs(clusters=matcher.predict(records=prepared))
     changes = selection.diff(old=result.committed_pairs, new=new_pairs)
 
-    counts = result.candidates[(recall, threshold)].counts
+    counts = result.candidates[threshold].counts
     bundle.save(
         matcher=matcher,
         exclusions=records.EXCLUSIONS,
@@ -290,6 +315,36 @@ def main() -> None:
         help="batch written by the sample command",
     )
 
+    show_command = add_command(
+        show,
+        help="print labels with the two structures they are about, side by side."
+        " filters add up. the output holds data from the structures",
+    )
+    show_command.add_argument(
+        "--label",
+        nargs="+",
+        choices=labels.VALUES,
+        help="verdicts to show (default: all)",
+    )
+    show_command.add_argument(
+        "--source",
+        nargs="+",
+        help="sources both structures must come from: one for the pairs within"
+        " a source, two for the pairs within and between them",
+    )
+    show_command.add_argument("--stratum", nargs="+", help="strata of the batches")
+    show_command.add_argument("--date", nargs="+", help="dates of annotation")
+    show_command.add_argument(
+        "--id",
+        nargs="+",
+        help="structure ids: the labels with one of them",
+    )
+    show_command.add_argument(
+        "--pairs",
+        type=Path,
+        help="a file of pairs, like a batch: the labels of these pairs",
+    )
+
     for function, help in [
         (evaluate, "measure candidate models against the labels, and write a report"),
         (train, "evaluate, then replace the model with the best candidate"),
@@ -301,14 +356,6 @@ def main() -> None:
             required=True,
             help="directory to write the report to. keep it out of git:"
             " detail.txt shows data from the structures",
-        )
-        command.add_argument(
-            "--recalls",
-            type=float,
-            nargs="+",
-            default=evaluation.DEFAULT_RECALLS,
-            help="share of the known duplicates that the candidate pairs must cover."
-            " one fit per fold for each value",
         )
         command.add_argument(
             "--thresholds",

@@ -90,7 +90,7 @@ def summary(
     evaluation: Evaluation,
     n_records: int,
     target: float,
-    selected: tuple[float, float] | None,
+    selected: float | None,
     label_by_pair: dict[Pair, str],
 ) -> str:
     counts = evaluation.labels
@@ -125,7 +125,6 @@ def summary(
         "## Candidates",
         _table(
             header=[
-                "recall",
                 "threshold",
                 *METRICS_HEADER,
                 "unsure merged",
@@ -136,7 +135,6 @@ def summary(
             ],
             rows=[
                 [
-                    recall,
                     threshold,
                     *_metrics(result.counts),
                     result.unsure_merged,
@@ -144,16 +142,54 @@ def summary(
                     result.clusters_above(20),
                     result.clusters_above(50),
                     "**selected**"
-                    if (recall, threshold) == selected
+                    if threshold == selected
                     else "qualifies"
                     if result.counts.precision is not None
                     and result.counts.precision_interval[0] >= target
                     else "",
                 ]
-                for (recall, threshold), result in sorted(evaluation.candidates.items())
+                for threshold, result in sorted(evaluation.candidates.items())
             ],
         ),
     ]
+
+    duplicates = {pair for pair in evaluation.pairs if label_by_pair[pair] == lbl.MATCH}
+    missed = sorted(duplicates - evaluation.candidates_blocking.compared)
+    parts += [
+        "## Blocking",
+        "Which structures a model compares, on the whole dataset. Two structures"
+        " that are not compared are never merged.",
+        _table(
+            header=[
+                "",
+                "pairs compared",
+                f"labelled duplicates compared (of {len(duplicates)})",
+            ],
+            rows=[
+                [name, blocking.pairs, len(duplicates & blocking.compared)]
+                for name, blocking in [
+                    ("committed model", evaluation.committed_blocking),
+                    ("candidates", evaluation.candidates_blocking),
+                ]
+            ],
+        ),
+    ]
+    if missed:
+        parts += [
+            f"Labelled duplicates the candidates do not compare: {len(missed)}.",
+            "\n".join(f"- `{left}` / `{right}`" for left, right in missed[:MAX_LISTED]),
+        ]
+
+    wrong = wrong_merges(evaluation=evaluation, label_by_pair=label_by_pair)
+    if wrong:
+        parts += [
+            "## Distinct structures merged by a candidate",
+            "\n".join(
+                f"- `{left}` / `{right}`: by {len(candidates)} of"
+                f" {len(evaluation.candidates)} candidates"
+                for (left, right), candidates in sorted(wrong.items())[:MAX_LISTED]
+            ),
+        ]
 
     if selected is None:
         parts.append(f"No candidate reaches a precision of {target}.")
@@ -161,7 +197,7 @@ def summary(
 
     result = evaluation.candidates[selected]
     parts += [
-        f"## Selected: recall {selected[0]}, threshold {selected[1]}",
+        f"## Selected: threshold {selected}",
         "The qualifying candidate that finds the most duplicates.",
         "### Per pair of sources",
         _table(
@@ -217,6 +253,20 @@ def summary(
                 )
             )
     return "\n\n".join(parts) + "\n"
+
+
+def wrong_merges(
+    *,
+    evaluation: Evaluation,
+    label_by_pair: dict[Pair, str],
+) -> dict[Pair, list[float]]:
+    """The pairs labelled distinct that candidates merge, with those candidates."""
+    wrong: dict[Pair, list[float]] = {}
+    for candidate, result in sorted(evaluation.candidates.items()):
+        for pair in result.merged:
+            if label_by_pair[pair] == lbl.DISTINCT:
+                wrong.setdefault(pair, []).append(candidate)
+    return wrong
 
 
 def diff_summary(*, changes: dict[str, list[Pair]], n_old: int, n_new: int) -> str:

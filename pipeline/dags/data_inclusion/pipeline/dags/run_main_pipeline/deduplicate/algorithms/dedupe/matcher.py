@@ -1,8 +1,9 @@
 """Finding duplicates with a model fitted by the `dedupe` library."""
 
 import os
+import pickle
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, BinaryIO, Self
 
 import dedupe
 import numpy as np
@@ -20,6 +21,12 @@ ALGORITHM = "dedupe"
 # default. this leaves cores to the rest of the machine, for a small cost:
 # only the scoring is parallel.
 NUM_CORES = 4
+
+# pairs scored under this are left out of the clustering, where they count
+# about as much as pairs that were never compared. together they can link
+# tens of thousands of structures in one group, which dedupe clusters in one
+# piece, in a memory that grows with the square of its size
+SCORE_FLOOR = 0.05
 
 # the type dedupe gives to scored pairs, for string ids
 SCORES_DTYPE = np.dtype([("pairs", "U256", 2), ("score", "f4")])
@@ -54,6 +61,21 @@ def describe_variables(*, deduper: dedupe.StaticDedupe | dedupe.Dedupe) -> list[
     return variables
 
 
+def write_settings(
+    *,
+    deduper: dedupe.StaticDedupe | dedupe.Dedupe,
+    file: BinaryIO,
+) -> None:
+    """What `dedupe.StaticDedupe` reads a model from: its variables, its
+    classifier and its blocking rules.
+
+    Like `dedupe.Dedupe.write_settings`, which a loaded model does not have.
+    """
+    pickle.dump(deduper.data_model, file)
+    pickle.dump(deduper.classifier, file)
+    pickle.dump(deduper.predicates, file)
+
+
 class DedupeMatcher:
     """Blocking, scoring and clustering by the `dedupe` library."""
 
@@ -62,21 +84,17 @@ class DedupeMatcher:
         *,
         deduper: dedupe.StaticDedupe | dedupe.Dedupe,
         threshold: float | None,
-        recall: float | None,
     ) -> None:
         self.deduper = deduper
         self.threshold = threshold
-        self.recall = recall
 
     @property
     def params(self) -> dict[str, Any]:
         return {
             "algorithm": ALGORITHM,
             "threshold": self.threshold,
-            # how wide dedupe was asked to look for candidate pairs
-            "recall": self.recall,
             "variables": describe_variables(deduper=self.deduper),
-            # what dedupe learnt to find candidate pairs
+            # the rules that say which structures are compared
             "predicates": [str(predicate) for predicate in self.deduper.predicates],
         }
 
@@ -101,6 +119,7 @@ class DedupeMatcher:
         pairs: list[ScoredPair],
         threshold: float | None = None,
     ) -> list[Cluster]:
+        pairs = [pair for pair in pairs if pair.score >= SCORE_FLOOR]
         if len(pairs) == 0:
             return []
         scores = np.array(
@@ -124,7 +143,7 @@ class DedupeMatcher:
 
     def save(self, *, path: Path) -> None:
         with path.open("wb") as file:
-            self.deduper.write_settings(file)
+            write_settings(deduper=self.deduper, file=file)
 
     @classmethod
     def load(cls, *, path: Path, params: dict[str, Any]) -> Self:
@@ -132,8 +151,4 @@ class DedupeMatcher:
         # only those that the file does not hold are used
         with path.open("rb") as file:
             deduper = dedupe.StaticDedupe(file, num_cores=NUM_CORES)
-        return cls(
-            deduper=deduper,
-            threshold=params["threshold"],
-            recall=params["recall"],
-        )
+        return cls(deduper=deduper, threshold=params["threshold"])

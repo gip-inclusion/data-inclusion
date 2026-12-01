@@ -25,11 +25,11 @@ class NoQualifyingParametersError(Exception):
 
 def select(
     *,
-    candidates: dict[tuple[float, float], Result],
+    candidates: dict[float, Result],
     target: float = PRECISION_TARGET,
-) -> tuple[float, float]:
-    """The (recall, threshold) that finds the most duplicates, among those
-    that are precise enough.
+) -> float:
+    """The threshold that finds the most duplicates, among those that are
+    precise enough.
 
     Precise enough: the lower bound of the precision interval reaches the
     target. Between equals, the most precise, then the lowest threshold.
@@ -46,14 +46,13 @@ def select(
             default=0.0,
         )
         raise NoQualifyingParametersError(
-            f"no parameters reach a precision of {target}:"
+            f"no threshold reaches a precision of {target}:"
             f" the best lower bound is {best:.3f}"
         )
 
-    def rank(key: tuple[float, float]) -> tuple:
-        recall, threshold = key
-        counts = qualifying[key].counts
-        return (counts.recall, counts.precision_interval[0], -threshold, -recall)
+    def rank(threshold: float) -> tuple:
+        counts = qualifying[threshold].counts
+        return (counts.recall, counts.precision_interval[0], -threshold)
 
     return max(qualifying, key=rank)
 
