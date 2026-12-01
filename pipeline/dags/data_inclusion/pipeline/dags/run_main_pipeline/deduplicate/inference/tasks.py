@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from airflow.sdk import task
 
 
@@ -5,6 +7,8 @@ from airflow.sdk import task
     requirements="requirements/tasks/requirements.txt",
     system_site_packages=False,
     venv_cache_path="/tmp/",
+    # it takes minutes. a worker process that hangs must fail the run
+    execution_timeout=timedelta(hours=1),
 )
 def int__resultats_deduplication_v1():
     """Deduplicate the structures of the `int__structures_v1` model.
@@ -33,6 +37,11 @@ def int__resultats_deduplication_v1():
     # a script without a `__main__` guard: with the default start method of
     # python 3.14 (forkserver), every worker would run the whole script again.
     # forked workers do not. this only applies to the process of this task.
+    #
+    # a forked worker only keeps the thread that forked it: if another thread
+    # held a lock at that moment, the worker can wait for it forever. so
+    # nothing that starts threads runs before the structures are deduplicated:
+    # they are read without polars, which is only used to write the results.
     multiprocessing.set_start_method("fork", force=True)
 
     pg_hook = postgres.PostgresHook(postgres_conn_id="pg")
@@ -42,7 +51,7 @@ def int__resultats_deduplication_v1():
     columns = ", ".join(
         f"structures.{column}" for column in records.INPUT_COLUMNS if column != flag
     )
-    structures_df = pg_hook.get_df(
+    rows = pg_hook.get_records(
         sql=f"""
             SELECT
                 {columns},
@@ -51,14 +60,15 @@ def int__resultats_deduplication_v1():
             LEFT JOIN public_intermediate.int__adresses_v1 AS adresses
                 ON structures.adresse_id = adresses.id
         """,
-        df_type="polars",
-        infer_schema_length=None,
     )
+    # in the order of the query: the flag last
+    names = [column for column in records.INPUT_COLUMNS if column != flag] + [flag]
+    structures = [dict(zip(names, row, strict=True)) for row in rows]
 
     model = bundle.load()
 
     results = deduplicate.deduplicate(
-        data=structures_df.to_dicts(),
+        data=structures,
         matcher=model.matcher,
         exclusions=model.exclusions,
     )
@@ -75,7 +85,7 @@ def int__resultats_deduplication_v1():
     )
 
     print(
-        f"{len(structures_df)} structures,"
+        f"{len(structures)} structures,"
         f" {results_df['cluster_id'].n_unique()} clusters,"
         f" {len(results_df)} structures with duplicates"
     )

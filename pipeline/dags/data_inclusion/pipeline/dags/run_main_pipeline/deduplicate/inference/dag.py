@@ -5,7 +5,8 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import
 
 
 @dag(
-    schedule="@daily",
+    # not on the hour: `run_main_pipeline` then rebuilds the tables this reads
+    schedule="30 3 * * *",
     **dags.common_args(use_sentry=True),
 )
 def shadow_deduplicate_structures():
