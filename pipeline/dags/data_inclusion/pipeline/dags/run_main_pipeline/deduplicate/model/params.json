@@ -1,7 +1,6 @@
 {
   "algorithm": "dedupe",
   "threshold": 0.56,
-  "recall": null,
   "variables": [
     {
       "type": "String",

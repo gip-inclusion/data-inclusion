@@ -51,7 +51,8 @@ def structures(structure_factory):
             "latitude": rng.uniform(42, 50),
             "longitude": rng.uniform(-4, 8),
             "telephone": f"01 {rng.randint(10, 99)} {rng.randint(10, 99)} 00 00",
-            "courriel": f"contact{index}@example.org",
+            "courriel": f"contact@organisation{index}.example",
+            "site_web": f"https://organisation{index}.example",
         }
         structures += [
             structure_factory(**organisation, id=f"dora--{index:02}", source="dora"),
@@ -99,7 +100,6 @@ def test_fit_save_load_predict(structures, training_labels, tmp_path):
     matcher = fit(
         records=prepared,
         labels=training_labels,
-        recall=1.0,
         threshold=0.5,
     )
     fitted_pairs = to_pairs(clusters=matcher.predict(records=prepared))
@@ -130,19 +130,45 @@ def test_fit_save_load_predict(structures, training_labels, tmp_path):
     )
     assert loaded.params["algorithm"] == "dedupe"
     assert loaded.params["threshold"] == 0.5
-    assert loaded.params["recall"] == 1.0
-    assert len(loaded.params["predicates"]) > 0
     assert loaded.metadata == {
         "dataset": {"key": "somewhere"},
         "versions": bundle.installed_versions(),
     }
 
 
+def test_fit_is_reproducible(structures, training_labels):
+    prepared = records.prepare(structures=structures)
+
+    first, second = (
+        fitting.fit(records=prepared, labels=training_labels, threshold=0.5)
+        for _ in range(2)
+    )
+
+    assert first.params == second.params
+    assert first.score_pairs(records=prepared) == second.score_pairs(records=prepared)
+
+
+def test_fitted_blocking_rules(structures, training_labels):
+    matcher = fitting.fit(
+        records=records.prepare(structures=structures),
+        labels=training_labels,
+    )
+
+    # the rules of a model are those of the code it was fitted with
+    assert matcher.params["predicates"] == [
+        str(rule) for rule in fitting.blocking_rules()
+    ]
+    assert matcher.params["predicates"][:2] == [
+        "SimplePredicate: (wholeFieldPredicate, siret)",
+        "(SimplePredicate: (wholeFieldPredicate, siren),"
+        " SimplePredicate: (wholeFieldPredicate, code_postal))",
+    ]
+
+
 def test_fitted_variables(structures, training_labels):
     matcher = fitting.fit(
         records=records.prepare(structures=structures),
         labels=training_labels,
-        recall=1.0,
     )
 
     variables = matcher.params["variables"]
@@ -153,25 +179,39 @@ def test_fitted_variables(structures, training_labels):
         "has_missing": False,
         "crf": True,
     }
-    assert variables[3] == {"type": "LatLong", "field": "location", "has_missing": True}
-    assert [variable["field"] for variable in variables[:12]] == [
+    assert variables[1] == {"type": "Set", "field": "nom_mots", "has_missing": True}
+    assert variables[4] == {"type": "LatLong", "field": "location", "has_missing": True}
+    assert variables[8] == {
+        "type": "Exact",
+        "field": "code_insee_verifie",
+        "has_missing": True,
+    }
+    assert variables[9] == {"type": "Exact", "field": "siren", "has_missing": True}
+    assert variables[10] == {"type": "Exact", "field": "siret", "has_missing": True}
+    assert variables[13] == {"type": "Set", "field": "domaines", "has_missing": True}
+    assert variables[14] == {"type": "Exact", "field": "source", "has_missing": False}
+    assert [variable["field"] for variable in variables[:15]] == [
         "nom",
+        "nom_mots",
         "commune",
         "adresse",
         "location",
         "code_postal",
         "code_insee",
+        "code_postal_verifie",
+        "code_insee_verifie",
         "siren",
         "siret",
         "telephone",
         "courriel",
+        "domaines",
         "source",
-        "date_maj",
     ]
-    assert variables[12:] == [
-        {"type": "Interaction", "fields": ["siret", "siren"]},
+    assert variables[15:] == [
         {
             "type": "Interaction",
             "fields": ["commune", "adresse", "location", "code_postal", "code_insee"],
         },
+        {"type": "Interaction", "fields": ["nom_mots", "adresse"]},
+        {"type": "Interaction", "fields": ["nom_mots", "code_insee_verifie"]},
     ]

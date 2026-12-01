@@ -21,39 +21,84 @@ runs; neither imports the other, and the pipeline loads no training code (`test_
 | `matcher.py` | What the package needs from an algorithm: a `Matcher`, which finds duplicates, and a function that fits one. |
 | `bundle.py` | Reads and writes `model/`. Refuses a model written with other library versions. |
 | `model/` | The committed model: see below. |
-| `algorithms/dedupe/` | The only algorithm for now, the [dedupe](https://github.com/dedupeio/dedupe) library. `matcher.py` finds duplicates with a fitted model; `fitting.py` fits one, and is where the variables are defined. |
+| `algorithms/dedupe/` | The only algorithm for now, the [dedupe](https://github.com/dedupeio/dedupe) library. `matcher.py` finds duplicates with a fitted model; `fitting.py` fits one, and is where the variables and the blocking rules are defined. |
 | `inference/` | The step (`deduplicate.py`, `clusters.py`), its Airflow task and its DAG. |
 | `training/labels.py`, `labels.json` | The ground truth: pairs judged by a human. Ids only. |
 | `training/sampling.py`, `annotation.py` | Drawing pairs to annotate, and asking in the terminal. |
 | `training/evaluation.py`, `selection.py`, `report.py` | Measuring candidates, choosing one, reporting. |
 | `training/__main__.py` | The commands. |
 
+### Other algorithms
+
+Another algorithm is a package next to `algorithms/dedupe/`, with a `Matcher` and a function
+that fits one, registered in `algorithms/__init__.py`. Labels, evaluation and reports do not
+depend on the algorithm: a candidate is measured against the committed model whatever each is
+made of. None has been tried yet. The one worth trying first:
+
+- [splink](https://github.com/moj-analytical-services/splink), a probabilistic record linkage
+  library. Where dedupe fits a classifier on labelled pairs, splink estimates its weights from
+  the data alone, without labels: ours would only be used to measure it. Each field is compared
+  through levels we write (exact, close, different, missing), each with a weight that can be
+  read, so a merge can be explained field by field. Comparisons run as SQL, in DuckDB or in
+  Postgres.
+
 ## The model
 
 | File | Content | Read when finding duplicates |
 |---|---|---|
 | `matcher.bin` | The fitted state. For dedupe: the variables, the weights and the blocking rules. | All of it. |
-| `params.json` | What the model is made of and was fitted with: variables, blocking rules, `recall`, `threshold`, exclusions. | `algorithm`, `threshold` and `exclusions` only. |
+| `params.json` | What the model is made of and was fitted with: variables, blocking rules, `threshold`, exclusions. | `algorithm`, `threshold` and `exclusions` only. |
 | `metadata.json` | Where it comes from: dataset, labels, commit, library versions, metrics. | The library versions. |
 
 `params.json` is a record, written when a model is saved: it lets a pull request show what
 changed in a model. Fitting never reads it. What the *next* model is fitted with is in the code:
-the variables in `algorithms/dedupe/fitting.py`, the exclusions in `records.py`. A test checks
-that `params.json` says what is really in `matcher.bin`.
+the variables and the blocking rules in `algorithms/dedupe/fitting.py`, the exclusions in
+`records.py`. A test checks that `params.json` says what is really in `matcher.bin`.
+
+### Blocking rules
+
+A model does not compare every structure with every other: it compares those that share what
+one of its blocking rules asks for (the same SIRET, the same address and postal code...). Two
+structures no rule puts together are never merged.
+
+dedupe can learn these rules, from a sample it draws at random: two fits then compare different
+pairs and merge different structures. The rules are written in `blocking_rules()` instead. A fit
+only learns how much each variable counts, from the labels: the same code and labels give the
+same model.
+
+To change the rules: read the "Blocking" section of an evaluation report, which gives the number
+of pairs compared and lists the labelled duplicates no rule compares; edit `blocking_rules()`;
+run `evaluate` again to see what the change costs and finds. A change only reaches the pipeline
+with a new model. Since the weights do not depend on the rules, the new model differs from the
+previous one on the pairs the change adds or removes, and nowhere else.
 
 ## Labels
 
 `labels.json` holds pairs of structure ids with a verdict. It holds no data from the structures,
 so it does not depend on their schema and exposes nothing from our providers.
 
-| Verdict | When |
+A structure is an organisation, at a place or behind its own contacts. Two records are the same
+structure when they are the same organisation and either at the same place or reached through
+the same contacts of their own.
+
+| What the two records show | Verdict |
 |---|---|
-| `match` | The data are the same, typos aside, and there is no doubt. |
-| `distinct` | The structures have nothing to do with each other. |
-| `unsure` | The structures are related but could be distinct: one is a service of the other, or depends on it (a town hall and its CCAS). Any doubt means `unsure`. |
+| The same organisation at the same place | `match` |
+| The same organisation at two addresses, with the same phone or email of its own | `match` |
+| Several activities, schemes or entities of one organisation behind one front door: the same address and the same contacts, whatever their names or legal forms | `match` |
+| The same organisation at two addresses, with different contacts | `distinct` |
+| The same organisation at two addresses, without contacts, with different SIRETs | `distinct` |
+| Two organisations at the same address | `distinct` |
+| Related entities at the same address, with different contacts | `unsure` |
+| Not enough data to tell where a structure is | `unsure` |
+
+A contact shared by a whole network (a national phone number, the website of the network) is not
+a contact of its own: two agencies that only share those are `distinct`.
 
 `unsure` pairs are neither learnt from nor counted as right or wrong. They are reported apart:
 each one is a question about what we call a structure, or about data we lack to tell them apart.
+
+Merged structures are shown as one: a wrong `match` hides a place someone could have gone to.
 
 ## Commands
 
@@ -67,21 +112,21 @@ All commands take `--dataset`, a local copy of the marts `structures.parquet` fr
 The dataset, the batches and the reports hold data from the structures or are derived from it:
 keep them in `pipeline/data/`, which git ignores.
 
-`sample` takes a few minutes, `evaluate` and `train` about an hour, and up to 4 GB of memory.
-dedupe also writes temporary files that can reach several GB: where `/tmp` is kept in memory, set
-`TMPDIR` to a directory on disk.
+`sample` takes a few minutes, `evaluate` and `train` about a quarter of an hour, and up to 4 GB
+of memory. dedupe also writes temporary files that can reach several GB: where `/tmp` is kept in
+memory, set `TMPDIR` to a directory on disk.
 
 | Command | What it does |
 |---|---|
 | `sample --out <file>` | Scores the dataset with the committed model and draws pairs to annotate: pairs it merges, pairs it hesitates on, pairs with the same SIRET that it does not merge. Pairs already labelled are left out. |
 | `label --pairs <file>` | Shows each pair of a batch side by side and asks for a verdict. `labels.json` is saved after each answer: a session can be stopped and resumed. |
+| `show` | Prints labels with the two structures they are about, side by side. Filters add up: `--label`, `--source`, `--stratum`, `--date`, `--id`, `--pairs <file>`. The output holds data from the structures. |
 | `evaluate --out <directory>` | Measures candidate models against the labels and writes `summary.md` (figures and ids only) and `detail.txt` (data from the structures, not to be shared). Changes nothing. |
 | `train --out <directory>` | Runs `evaluate`, fits the best candidate on all the labels, **overwrites `model/`**, and writes `diff_pairs.json`: the pairs the new model merges and the committed one did not, and the reverse. |
 
 ### How candidates are measured
 
-- A candidate is a pair of parameters: `recall`, the share of known duplicates that dedupe must
-  be able to compare, and `threshold`, the score above which structures are merged.
+- A candidate is a `threshold`: the score above which structures are merged.
 - Labels are split in 5 folds, such that no structure is in two folds. Each fold is judged by a
   model fitted on the 4 others, on the whole dataset, as in production.
 - Precision is the share of merged pairs that are duplicates; recall is the share of duplicates
@@ -94,9 +139,6 @@ dedupe also writes temporary files that can reach several GB: where `/tmp` is ke
 Labelled pairs are not a random sample of what a model merges: they were drawn from what the
 committed model merges or hesitates on. The figures compare models; they are not the precision a
 user would observe.
-
-Two runs on the same data can give slightly different models: dedupe draws samples with generators
-it seeds itself.
 
 ## Promoting a model
 
@@ -112,3 +154,25 @@ it seeds itself.
 
 `pytest` on this directory includes a regression test against the committed model
 (`inference/test_deduplicate.py`): if a new model fails it, that is a finding to explain.
+
+## To do: MLflow
+
+Runs are not tracked. A report stays on the machine of whoever ran `evaluate` or `train`, two
+runs are compared by reading two files, and the model is a binary in git, with what it was
+fitted on written by hand in a commit message.
+
+This should move to [MLflow](https://github.com/mlflow/mlflow):
+
+- each `evaluate` and `train` as a run, with its parameters (variables, blocking rules,
+  threshold), the dataset key, the hash of the labels, the metrics of every candidate, and the
+  report as an artifact;
+- the model in its registry instead of `model/`, promoting one being a change of version there
+  that the pipeline follows;
+- production: each run of the task in the pipeline, with the version of the model, the number
+  of structures, of pairs compared and merged, and the sizes of the clusters. Nothing tells us
+  today that a model merges more, or less, than the day before;
+- annotation: the pairs to judge and the verdicts kept with the runs they come from, where
+  they are a terminal session and `labels.json` today. How MLflow supports this is to be looked
+  into.
+
+`metadata.json` and `params.json` already hold what a training run would record.

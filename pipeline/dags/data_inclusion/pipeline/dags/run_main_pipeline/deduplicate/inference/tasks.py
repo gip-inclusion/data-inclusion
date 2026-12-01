@@ -37,10 +37,19 @@ def int__resultats_deduplication_v1():
 
     pg_hook = postgres.PostgresHook(postgres_conn_id="pg")
 
+    # the flag is set by the geocoding, as in the marts
+    flag = "_has_valid_address"
+    columns = ", ".join(
+        f"structures.{column}" for column in records.INPUT_COLUMNS if column != flag
+    )
     structures_df = pg_hook.get_df(
         sql=f"""
-            SELECT {", ".join(records.INPUT_COLUMNS)}
-            FROM public_intermediate.int__structures_v1
+            SELECT
+                {columns},
+                COALESCE(adresses.{flag}, FALSE) AS {flag}
+            FROM public_intermediate.int__structures_v1 AS structures
+            LEFT JOIN public_intermediate.int__adresses_v1 AS adresses
+                ON structures.adresse_id = adresses.id
         """,
         df_type="polars",
         infer_schema_length=None,

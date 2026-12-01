@@ -95,7 +95,9 @@ def structure_factory():
             "siret": "31801050100092",
             "telephone": "03 85 39 00 00",
             "courriel": "contact@example.org",
+            "site_web": "https://www.example.org/le-pont",
             "date_maj": "2024-02-23",
+            "_has_valid_address": True,
             **overrides,
         }
 

@@ -192,32 +192,47 @@ def test_run():
     }
     fitted_on = []
 
-    def fit(*, records, labels, recall):
+    def fit(*, records, labels):
         fitted_on.append(labels)
         return ScoringMatcher(scores=scores)
+
+    # the committed model does not compare two of the labelled pairs
+    committed_scores = {
+        pair: score
+        for pair, score in scores.items()
+        if pair not in {("c", "d"), ("g", "h")}
+    }
 
     result = evaluation.run(
         records=records,
         labels=all_labels,
         fit=fit,
-        committed=ScoringMatcher(scores=scores, threshold=0.6),
-        recalls=(1.0,),
+        committed=ScoringMatcher(scores=committed_scores, threshold=0.6),
         thresholds=(0.4, 0.6),
         n_folds=2,
     )
 
     assert result.labels == {labels.MATCH: 2, labels.DISTINCT: 2, labels.UNSURE: 1}
     assert result.missing == 1
+    assert result.pairs == set(scores)
     assert {key: candidate.counts for key, candidate in result.candidates.items()} == {
-        (1.0, 0.4): Counts(tp=2, fp=1, fn=0, tn=1),
-        (1.0, 0.6): Counts(tp=1, fp=1, fn=1, tn=1),
+        0.4: Counts(tp=2, fp=1, fn=0, tn=1),
+        0.6: Counts(tp=1, fp=1, fn=1, tn=1),
     }
-    assert result.candidates[(1.0, 0.6)].unsure_merged == 1
-    assert result.candidates[(1.0, 0.6)].merged == {("a", "b"), ("e", "f"), ("i", "j")}
+    assert result.candidates[0.6].unsure_merged == 1
+    assert result.candidates[0.6].merged == {("a", "b"), ("e", "f"), ("i", "j")}
     # one clustering of the dataset per fold
-    assert len(result.candidates[(1.0, 0.6)].sizes) == 2
+    assert len(result.candidates[0.6].sizes) == 2
+    assert result.candidates_blocking == evaluation.Blocking(
+        pairs=5,
+        compared=frozenset(scores),
+    )
     assert result.committed.counts == Counts(tp=1, fp=1, fn=1, tn=1)
     assert result.committed_pairs == {("a", "b"), ("e", "f"), ("i", "j")}
+    assert result.committed_blocking == evaluation.Blocking(
+        pairs=3,
+        compared=frozenset(committed_scores),
+    )
     assert result.baseline.counts == Counts(tp=1, fp=1, fn=1, tn=1)
 
     # each matcher learns from the labels of the other fold, without the

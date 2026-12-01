@@ -14,6 +14,7 @@ PROMPT = "(m)atch, (d)istinct, (u)nsure, (s)kip, (q)uit ? "
 
 FIELDS = [column for column in records.INPUT_COLUMNS if column != "id"]
 WIDTH = 48
+NAME_WIDTH = max(len(field) for field in FIELDS)
 
 
 def render(*, left: dict[str, Any], right: dict[str, Any]) -> str:
@@ -34,8 +35,66 @@ def render(*, left: dict[str, Any], right: dict[str, Any]) -> str:
             name = field if index == 0 else ""
             # a field that differs is flagged, to help the eye
             mark = "≠" if index == 0 and field and left_value != right_value else " "
-            lines.append(f"{name:<12} {mark} {left_line:<{WIDTH}} | {right_line}")
+            lines.append(
+                f"{name:<{NAME_WIDTH}} {mark} {left_line:<{WIDTH}} | {right_line}"
+            )
     return "\n".join(lines)
+
+
+def select(
+    *,
+    labels: list[dict],
+    structures: dict[str, dict[str, Any]],
+    values: list[str] | None = None,
+    sources: list[str] | None = None,
+    strata: list[str] | None = None,
+    dates: list[str] | None = None,
+    ids: list[str] | None = None,
+    pairs: set[tuple[str, str]] | None = None,
+) -> list[dict]:
+    """The labels that pass every filter given. Those with a structure missing
+    from the dataset are left out: there is nothing to show for them.
+
+    `sources`: both structures come from one of them. `ids`: one of the two
+    structures is one of them.
+    """
+
+    def keep(label: dict) -> bool:
+        left, right = structures.get(label["left"]), structures.get(label["right"])
+        if left is None or right is None:
+            return False
+        return (
+            (values is None or label["label"] in values)
+            and (sources is None or {left["source"], right["source"]} <= set(sources))
+            and (strata is None or label.get("stratum") in strata)
+            and (dates is None or label.get("date") in dates)
+            and (ids is None or bool({label["left"], label["right"]} & set(ids)))
+            and (pairs is None or (label["left"], label["right"]) in pairs)
+        )
+
+    return [label for label in labels if keep(label)]
+
+
+def show(
+    *,
+    labels: list[dict],
+    structures: dict[str, dict[str, Any]],
+    output: TextIO,
+) -> None:
+    """Print labels with the two structures they are about, side by side."""
+    for index, label in enumerate(labels, start=1):
+        details = ", ".join(
+            f"{key} {label[key]}" for key in ("date", "stratum") if key in label
+        )
+        print(
+            f"\n--- {index}/{len(labels)} --- {label['label']}"
+            + (f" ({details})" if details else ""),
+            file=output,
+        )
+        print(
+            render(left=structures[label["left"]], right=structures[label["right"]]),
+            file=output,
+        )
 
 
 def annotate(

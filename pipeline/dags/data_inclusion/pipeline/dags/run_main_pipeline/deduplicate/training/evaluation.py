@@ -17,6 +17,7 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Fit,
     Matcher,
     Pair,
+    ScoredPair,
     to_pairs,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
@@ -24,7 +25,6 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import 
     labels as lbl,
 )
 
-DEFAULT_RECALLS = (0.8, 0.9, 0.95, 1.0)
 DEFAULT_THRESHOLDS = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 DEFAULT_FOLDS = 5
 
@@ -236,17 +236,45 @@ def split(*, labels: list[dict], n_folds: int, seed: int = 0) -> list[list[dict]
 
 
 @dataclass(frozen=True)
+class Blocking:
+    """What a matcher compares. A pair it does not compare is never merged."""
+
+    # the number of pairs compared in the dataset
+    pairs: int = 0
+    # the labelled pairs among them, whatever their label
+    compared: frozenset[Pair] = frozenset()
+
+
+def blocking(*, labels: list[dict], scored_pairs: list[ScoredPair]) -> Blocking:
+    labelled = {lbl.key(label) for label in labels}
+    return Blocking(
+        pairs=len(scored_pairs),
+        compared=frozenset(
+            (pair.left, pair.right)
+            for pair in scored_pairs
+            if (pair.left, pair.right) in labelled
+        ),
+    )
+
+
+@dataclass(frozen=True)
 class Evaluation:
     # the number of labels of each value that were used
     labels: Counter
     # labels left out, because one of their structures is not in the dataset
     missing: int
+    # the labelled pairs that were used, whatever their label
+    pairs: frozenset[Pair]
     n_folds: int
-    # by (recall, threshold): matchers fitted on the other folds
-    candidates: dict[tuple[float, float], Result]
+    # by threshold: matchers fitted on the other folds
+    candidates: dict[float, Result]
+    # what the candidates compare. the most pairs of any fold, and the
+    # labelled pairs every fold compares
+    candidates_blocking: Blocking
     # the model in production, and all the pairs it merges in the dataset
     committed: Result
     committed_pairs: frozenset[Pair]
+    committed_blocking: Blocking
     baseline: Result
 
 
@@ -256,16 +284,14 @@ def run(
     labels: list[dict],
     fit: Fit,
     committed: Matcher,
-    recalls: tuple[float, ...] = DEFAULT_RECALLS,
     thresholds: tuple[float, ...] = DEFAULT_THRESHOLDS,
     n_folds: int = DEFAULT_FOLDS,
     seed: int = 0,
     log: Callable[[str], None] = lambda message: None,
 ) -> Evaluation:
-    """Judge every (recall, threshold) on held-out labels.
+    """Judge every threshold on held-out labels.
 
-    There is one fit per fold and per recall: thresholds are tried on the
-    scores of that fit.
+    There is one fit per fold: thresholds are tried on the scores of that fit.
     """
     usable = [
         label
@@ -274,11 +300,13 @@ def run(
     ]
 
     log("committed model")
-    committed_clusters = committed.predict(records=records)
+    committed_scored_pairs = committed.score_pairs(records=records)
+    committed_clusters = committed.cluster_pairs(pairs=committed_scored_pairs)
     committed_pairs = to_pairs(clusters=committed_clusters)
 
     folds = split(labels=usable, n_folds=n_folds, seed=seed)
-    results: dict[tuple[float, float], list[Result]] = {}
+    results: dict[float, list[Result]] = {}
+    blockings = []
     for index, held_out in enumerate(folds):
         training = [
             label
@@ -287,34 +315,36 @@ def run(
             for label in other
             if label["label"] != lbl.UNSURE
         ]
-        for recall in recalls:
-            log(f"fold {index + 1}/{n_folds}, recall {recall}")
-            matcher = fit(records=records, labels=training, recall=recall)
-            # what it learnt says why a fit is slow or finds little
-            log(f"fitted: {matcher.params}")
-            scored_pairs = matcher.score_pairs(records=records)
-            log(f"{len(scored_pairs)} pairs scored")
-            for threshold in thresholds:
-                clusters = matcher.cluster_pairs(
-                    pairs=scored_pairs,
-                    threshold=threshold,
+        log(f"fold {index + 1}/{n_folds}")
+        matcher = fit(records=records, labels=training)
+        scored_pairs = matcher.score_pairs(records=records)
+        log(f"{len(scored_pairs)} pairs scored")
+        blockings.append(blocking(labels=usable, scored_pairs=scored_pairs))
+        for threshold in thresholds:
+            clusters = matcher.cluster_pairs(pairs=scored_pairs, threshold=threshold)
+            results.setdefault(threshold, []).append(
+                measure(
+                    labels=held_out,
+                    records=records,
+                    merged_pairs=to_pairs(clusters=clusters),
+                    clusters=clusters,
                 )
-                results.setdefault((recall, threshold), []).append(
-                    measure(
-                        labels=held_out,
-                        records=records,
-                        merged_pairs=to_pairs(clusters=clusters),
-                        clusters=clusters,
-                    )
-                )
+            )
 
     return Evaluation(
         labels=Counter(label["label"] for label in usable),
         missing=len(labels) - len(usable),
+        pairs=frozenset(lbl.key(label) for label in usable),
         n_folds=n_folds,
         candidates={
             key: pool(results=fold_results) for key, fold_results in results.items()
         },
+        candidates_blocking=Blocking(
+            pairs=max((fold.pairs for fold in blockings), default=0),
+            compared=frozenset.intersection(*(fold.compared for fold in blockings))
+            if blockings
+            else frozenset(),
+        ),
         committed=measure(
             labels=usable,
             records=records,
@@ -322,6 +352,10 @@ def run(
             clusters=committed_clusters,
         ),
         committed_pairs=frozenset(committed_pairs),
+        committed_blocking=blocking(
+            labels=usable,
+            scored_pairs=committed_scored_pairs,
+        ),
         baseline=measure(
             labels=usable,
             records=records,
