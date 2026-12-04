@@ -123,18 +123,21 @@ final AS (
         END                                                                                   AS "zone_eligibilite",
         'departement'                                                                         AS "zone_eligibilite_type",
         NULL                                                                                  AS "lien_mobilisation",
-        ARRAY_REMOVE(
-            ARRAY[
-                'envoyer-un-courriel',
-                'telephoner',
-                CASE
-                    WHEN
-                        services.different_modalities AND services.modalities__inconditionnel AND NOT services.modalities__orientation__checked
-                        OR NOT services.different_modalities AND lieux.modalities__inconditionnel AND NOT lieux.modalities__orientation__checked
-                        THEN 'se-presenter'
-                END
-            ],
-            NULL
+        NULLIF(
+            ARRAY_REMOVE(
+                ARRAY[
+                    CASE WHEN lieux.entity_mail IS NOT NULL THEN 'envoyer-un-courriel' END,
+                    CASE WHEN phones.phone_number IS NOT NULL THEN 'telephoner' END,
+                    CASE
+                        WHEN
+                            services.different_modalities AND services.modalities__inconditionnel AND NOT services.modalities__orientation__checked
+                            OR NOT services.different_modalities AND lieux.modalities__inconditionnel AND NOT lieux.modalities__orientation__checked
+                            THEN 'se-presenter'
+                    END
+                ],
+                NULL
+            ),
+            '{}'
         )                                                                                     AS "modes_mobilisation",
         CASE
             WHEN
@@ -143,21 +146,24 @@ final AS (
                 THEN ARRAY['professionnels']
             ELSE ARRAY['professionnels', 'usagers']
         END                                                                                   AS "mobilisable_par",
-        ARRAY_TO_STRING(
-            CASE
-                WHEN services.different_modalities
-                    THEN ARRAY[
-                        services.modalities__appointment__precisions,
-                        services.modalities__inscription__precisions,
-                        services.modalities__orientation__precisions
+        NULLIF(
+            ARRAY_TO_STRING(
+                CASE
+                    WHEN services.different_modalities
+                        THEN ARRAY[
+                            services.modalities__appointment__precisions,
+                            services.modalities__inscription__precisions,
+                            services.modalities__orientation__precisions
+                        ]
+                    ELSE ARRAY[
+                        lieux.modalities__appointment__precisions,
+                        lieux.modalities__inscription__precisions,
+                        lieux.modalities__orientation__precisions
                     ]
-                ELSE ARRAY[
-                    lieux.modalities__appointment__precisions,
-                    lieux.modalities__inscription__precisions,
-                    lieux.modalities__orientation__precisions
-                ]
-            END,
-            E'\n\n'
+                END,
+                E'\n\n'
+            ),
+            ''
         )                                                                                     AS "mobilisation_precisions",
         CAST(NULL AS FLOAT)                                                                   AS "volume_horaire_hebdomadaire",
         CAST(NULL AS INTEGER)                                                                 AS "nombre_semaines",
