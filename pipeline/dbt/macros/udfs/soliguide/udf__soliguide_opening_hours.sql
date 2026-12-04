@@ -46,7 +46,6 @@ class Schedule(pydantic.BaseModel):
     friday: WeekdaySchedule
     saturday: WeekdaySchedule
     sunday: WeekdaySchedule
-    description: str | None = None
     closed_holidays: Annotated[
         HolidaysStatus,
         pydantic.Field(alias="closedHolidays"),
@@ -85,9 +84,6 @@ def handle_weekday(weekday_str: str, weekday_schedule: WeekdaySchedule) -> str:
 
 def handle_schedule(schedule: Schedule) -> str:
     result = ", ".join([handle_weekday(dw, sch) for dw, sch in schedule.weekdays()])
-
-    if schedule.description is not None and len(schedule.description) > 0:
-        result += f"; {schedule.description}"
 
     if schedule.closed_holidays == HolidaysStatus.CLOSED:
         result += "; PH closed"
