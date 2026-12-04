@@ -47,48 +47,10 @@ lieux AS (
         NOT data -> 'sources' @> '[{"name": "dora"}]'
 ),
 
-/*
-    Starting mid 2025, there are duplicated lieux in Soliguide. For instance,
-    https://soliguide.fr/fr/fiche/62249 and https://soliguide.fr/fr/fiche/55997.
-
-    These are two seperate entries in Soliguide with different `lieu_id` but
-    representing the same physical location (same coordinates, same name, etc.).
-
-    For now, duplicates can be identified by looking at the services they offer.
-    Each service has a unique `serviceObjectId` that is consistent across
-    duplicated lieux. Though this might not be enough if the two entries differ.
-
-    Below, entries are deduplicated by keeping the most recently updated one.
-    The remaining entries can be used to filter the `lieux` table.
-*/
-services AS (
-    SELECT
-        lieux.lieu_id,
-        lieux.updated_at,
-        services.data ->> 'serviceObjectId' AS service_id
-    FROM
-        lieux
-    LEFT JOIN source ON lieux.lieu_id = source.data ->> 'lieu_id',
-        LATERAL JSONB_PATH_QUERY(source.data, '$.services_all[*]') AS services (data)
-),
-
-duplicates AS (
-    SELECT DISTINCT duplicates.lieu_id
-    FROM
-        services
-    INNER JOIN services AS duplicates
-        ON
-            services.service_id = duplicates.service_id
-            AND services.updated_at > duplicates.updated_at
-),
-
 final AS (
-    SELECT lieux.*
+    SELECT *
     FROM lieux
-    LEFT JOIN duplicates ON lieux.lieu_id = duplicates.lieu_id
-    WHERE
-        lieux.position__country = 'fr'
-        AND duplicates.lieu_id IS NULL
+    WHERE position__country = 'fr'
 )
 
 SELECT * FROM final
