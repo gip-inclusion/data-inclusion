@@ -26,24 +26,26 @@ constats produits automatiquement, **à confirmer**.
 | Le service est fermé | [1. Fermeture temporaire cachant les horaires habituels](#1-fermeture-temporaire-cachant-les-horaires-habituels-) | rare | ✅ |
 | | [2. Horaires temporaires cachant les horaires habituels](#2-horaires-temporaires-cachant-les-horaires-habituels-) | rare | ✅ |
 | | [3. Message temporaire : contenu et dates non repris, absent des services](#3-message-temporaire-partiellement-repris-) | peu fréquent | ✅ |
-| La personne n'est pas éligible | [4. Publics Soliguide sans équivalent ou traduits trop largement](#4-publics-sans-équivalent-ou-traduits-trop-largement-à-valider) | peu fréquent |
-| | [5. Services à l'accueil exclusif sans aucune restriction déclarée](#5-accueil-exclusif-sans-restriction-déclarée-à-valider) | peu fréquent |
-| | [6. Publics de plusieurs dimensions réunis sans le « et »](#6-publics-de-plusieurs-dimensions-réunis-à-valider) | peu fréquent |
-| | [7. Limites d'âge prises sur le lieu, même si le service a les siennes](#7-limites-dâge-prises-sur-le-lieu-à-valider) | peu fréquent |
-| | [8. Restriction géographique plus fine que le département seulement en texte](#8-restriction-géographique-seulement-en-texte-à-valider) | non mesuré |
-| La personne ne peut pas y accéder | [9. Rendez-vous ou inscription exigés sans mention](#9-rendez-vous-ou-inscription-exigés-sans-mention-) | systématique | ✅ |
-| | [10. Service « gratuit » quand le prix est inconnu](#10-service-gratuit-par-défaut-à-valider) | fréquent |
-| | [11. Accessibilité aux personnes à mobilité réduite non reprise](#11-accessibilité-pmr-non-reprise-) | systématique | ✅ |
-| | [12. Saturation du service partiellement reprise](#12-saturation-du-service-partiellement-reprise-) | peu fréquent | ✅ |
-| Le service n'est pas trouvé | [13. Publics prioritaires non repris quand `publics.accueil` vaut 1](#13-publics-prioritaires-non-repris-quand-laccueil-vaut-1-) | systématique | ✅ |
-| | [14. Services écartés faute de thématique](#14-services-écartés-faute-de-thématique-à-valider) | fréquent |
-| | [15. Lieux sans commune ni coordonnées](#15-lieux-sans-commune-ni-coordonnées-à-valider) | fréquent |
-| | [16. Services toujours « en-presentiel », zone limitée au département du lieu](#16-présentiel-et-zone-départementale-par-défaut-à-valider) | systématique |
-| | [17. Nom propre des services non repris](#17-nom-propre-des-services-non-repris-à-valider) | systématique |
-| | [18. Champs propres à chaque catégorie non repris](#18-champs-propres-à-chaque-catégorie-non-repris-à-valider) | systématique |
-| Autre risque | [19. SIRET non repris](#19-siret-non-repris-à-valider) | rare |
-| | [20. Réseaux sociaux non repris](#20-réseaux-sociaux-non-repris-à-valider) | systématique |
-| | [21. Champs en double dans `position`](#21-champs-en-double-dans-la-localisation-à-valider) | — |
+| | [4. Commentaire des horaires non repris](#4-commentaire-des-horaires-non-repris-) | rare | ✅ |
+| La personne n'est pas éligible | [5. Publics Soliguide sans équivalent ou traduits trop largement](#5-publics-sans-équivalent-ou-traduits-trop-largement-à-valider) | peu fréquent |
+| | [6. Services à l'accueil exclusif sans aucune restriction déclarée](#6-accueil-exclusif-sans-restriction-déclarée-à-valider) | peu fréquent |
+| | [7. Publics de plusieurs dimensions réunis sans le « et »](#7-publics-de-plusieurs-dimensions-réunis-à-valider) | peu fréquent |
+| | [8. Limites d'âge prises sur le lieu, même si le service a les siennes](#8-limites-dâge-prises-sur-le-lieu-à-valider) | peu fréquent |
+| | [9. Restriction géographique plus fine que le département seulement en texte](#9-restriction-géographique-seulement-en-texte-à-valider) | non mesuré |
+| La personne ne peut pas y accéder | [10. Rendez-vous ou inscription exigés sans mention](#10-rendez-vous-ou-inscription-exigés-sans-mention-) | systématique | ✅ |
+| | [11. Service « gratuit » quand le prix est inconnu](#11-service-gratuit-par-défaut-à-valider) | fréquent |
+| | [12. Accessibilité aux personnes à mobilité réduite non reprise](#12-accessibilité-pmr-non-reprise-) | systématique | ✅ |
+| | [13. Saturation du service partiellement reprise](#13-saturation-du-service-partiellement-reprise-) | peu fréquent | ✅ |
+| | [14. Mode de contact proposé après retrait du contact](#14-mode-de-contact-proposé-après-retrait-du-contact-à-valider) | rare |
+| Le service n'est pas trouvé | [15. Publics prioritaires non repris quand `publics.accueil` vaut 1](#15-publics-prioritaires-non-repris-quand-laccueil-vaut-1-) | systématique | ✅ |
+| | [16. Services écartés faute de thématique](#16-services-écartés-faute-de-thématique-à-valider) | fréquent |
+| | [17. Lieux sans commune ni coordonnées](#17-lieux-sans-commune-ni-coordonnées-à-valider) | fréquent |
+| | [18. Services toujours « en-presentiel », zone limitée au département du lieu](#18-présentiel-et-zone-départementale-par-défaut-à-valider) | systématique |
+| | [19. Nom propre des services non repris](#19-nom-propre-des-services-non-repris-à-valider) | systématique |
+| | [20. Champs propres à chaque catégorie non repris](#20-champs-propres-à-chaque-catégorie-non-repris-à-valider) | systématique |
+| Autre risque | [21. SIRET non repris](#21-siret-non-repris-à-valider) | rare |
+| | [22. Réseaux sociaux non repris](#22-réseaux-sociaux-non-repris-à-valider) | systématique |
+| | [23. Champs en double dans `position`](#23-champs-en-double-dans-la-localisation-à-valider) | — |
 
 ## Détail
 
@@ -83,7 +85,18 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | `tempInfos.message.description` peut-il être republié, sachant que 32 contiennent ce qui ressemble à un numéro de téléphone et 5 à une adresse électronique ? Les messages sans `dateFin`, ou dont `dateDebut` est antérieure à 2026, sont-ils revus régulièrement ? Pourquoi une fermeture ou un changement d'horaires sont-ils saisis en message plutôt que dans `tempInfos.closure` ou `tempInfos.hours` ? Les dates peuvent-elles être contrôlées à la saisie ? |
 | **Proposition** | Écrire la période à côté du message (`dateDebut`, et `dateFin` quand elle est plausible), sans la comparer à la date du jour. Reporter dans la `description` de chaque service le même texte que dans celle de la structure. Selon la réponse de Soliguide, y ajouter `tempInfos.message.description` converti en texte. |
 
-### 4. Publics sans équivalent ou traduits trop largement (à valider)
+### 4. Commentaire des horaires non repris ✅
+
+| | |
+|---|---|
+| **Risque** | L'usager voit des horaires hebdomadaires alors que le lieu n'ouvre, par exemple, qu'une fois par mois ou sur rendez-vous : la précision donnée en commentaire n'apparaît pas. |
+| **Ampleur** | 129 lieux (0,5 %) dont `newhours.description` est rempli, 37 services dont `differentHours` vaut `true` et `hours.description` est rempli, et 3 lieux dont `tempInfos.hours.actif` vaut `true` et `tempInfos.hours.hours.description` est rempli |
+| **Données Soliguide** | Chaque grille d'horaires (`newhours`, `services_all[].hours`, `tempInfos.hours.hours`) porte un texte libre `description`, en texte brut, de 24 caractères en médiane et 261 au plus. Sur 169 commentaires remplis (74 valeurs différentes) : 89 (53 %) valent « Source : la DIHAL - SIAO », une provenance et non une précision sur les horaires. Une quarantaine restreignent la grille (« 1 fois par mois », « 3ème mercredi du mois », « semaines paires », « sur rendez-vous », « hors vacances scolaires ») : la grille hebdomadaire seule ne décrit alors pas l'ouverture réelle. Une vingtaine, de 100 à 261 caractères, décrivent d'autres horaires que ceux de la grille (secrétariat, permanence téléphonique, jours d'inscription et jours de distribution), ou précisent que la grille n'est pas celle de l'accueil du public. 7 commentaires contiennent des retours à la ligne et 3 des points-virgules. |
+| **Traitement data·inclusion** | `description` n'est pas repris : `horaires_accueil` ne contient que la grille et la mention des jours fériés. Le format OpenStreetMap n'admet un texte libre qu'entre guillemets et rattaché à une plage horaire, ce qui ne convient ni à une mention de source ni aux commentaires longs. |
+| **Question à Soliguide** | `description` peut-il être nettoyé pour ne contenir qu'une condition ou une fréquence courte et utile (« 1 fois par mois », « sur rendez-vous »), sans mention de source ni texte long ? |
+| **Proposition** | Une fois le champ nettoyé par Soliguide, reprendre `description` dans `horaires_accueil`, comme commentaire rattaché aux plages d'ouverture. |
+
+### 5. Publics sans équivalent ou traduits trop largement (à valider)
 
 | | |
 |---|---|
@@ -94,7 +107,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Ces choix conviennent-ils ? |
 | **Proposition** | Ne jamais publier « tous-publics » quand l'accueil est exclusif ; à défaut de traduction, écrire le public dans les précisions. |
 
-### 5. Accueil exclusif sans restriction déclarée (à valider)
+### 6. Accueil exclusif sans restriction déclarée (à valider)
 
 | | |
 |---|---|
@@ -105,7 +118,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | Que signifie un accueil exclusif sans restriction ? La restriction porte-t-elle sur l'âge ou figure-t-elle dans la description des publics ? |
 | **Proposition** | Aucune à ce stade. |
 
-### 6. Publics de plusieurs dimensions réunis (à valider)
+### 7. Publics de plusieurs dimensions réunis (à valider)
 
 | | |
 |---|---|
@@ -116,7 +129,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Le schéma data·inclusion permet-il d'exprimer ce « et » ? |
 | **Proposition** | À défaut, l'écrire dans les précisions. |
 
-### 7. Limites d'âge prises sur le lieu (à valider)
+### 8. Limites d'âge prises sur le lieu (à valider)
 
 | | |
 |---|---|
@@ -127,7 +140,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | — |
 | **Proposition** | Appliquer la même règle d'héritage que pour les autres publics. |
 
-### 8. Restriction géographique seulement en texte (à valider)
+### 9. Restriction géographique seulement en texte (à valider)
 
 | | |
 |---|---|
@@ -138,7 +151,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | Un champ structuré est-il envisageable ? |
 | **Proposition** | Aucune à ce stade. |
 
-### 9. Rendez-vous ou inscription exigés sans mention ✅
+### 10. Rendez-vous ou inscription exigés sans mention ✅
 
 | | |
 |---|---|
@@ -149,7 +162,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | Un texte dans `modalities.appointment.precisions` ou `modalities.inscription.precisions` sans que la case soit cochée est-il un reliquat de saisie, ou une exigence réelle ? |
 | **Proposition** | Quand `modalities.appointment.checked` ou `modalities.inscription.checked` vaut `true`, ajouter « Sur rendez-vous. » ou « Sur inscription. » dans `mobilisation_precisions`, avant le texte de précision éventuel. |
 
-### 10. Service gratuit par défaut (à valider)
+### 11. Service gratuit par défaut (à valider)
 
 | | |
 |---|---|
@@ -160,7 +173,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | — |
 | **Proposition** | Laisser `frais` vide dans ce cas. |
 
-### 11. Accessibilité PMR non reprise ✅
+### 12. Accessibilité PMR non reprise ✅
 
 | | |
 |---|---|
@@ -171,7 +184,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | `modalities.pmr.checked` à `false` signifie-t-il que le lieu n'est pas accessible, ou que la case n'a pas été cochée ? |
 | **Proposition** | Remplir `accessibilite_lieu` à partir d'[Acceslibre](https://acceslibre.beta.gouv.fr/) : rapprocher les lieux Soliguide des établissements d'Acceslibre et publier le lien vers leur fiche. Comparer ensuite l'accessibilité décrite par Acceslibre avec `modalities.pmr.checked` (celui du service quand `differentModalities` vaut `true`, celui du lieu sinon). Pour Soliguide : contribuer à ce commun en y versant ses données d'accessibilité, plutôt que de les maintenir séparément. |
 
-### 12. Saturation du service partiellement reprise ✅
+### 13. Saturation du service partiellement reprise ✅
 
 | | |
 |---|---|
@@ -182,7 +195,18 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | — |
 | **Proposition** | Garder la phrase d'alerte pour « HIGH » seulement, et la faire suivre de `saturated.precision` quand il est rempli. Pour « MODERATE » et « LOW », ajouter `saturated.precision` seul à la `description` du service quand il est rempli. |
 
-### 13. Publics prioritaires non repris quand l'accueil vaut 1 ✅
+### 14. Mode de contact proposé après retrait du contact (à valider)
+
+| | |
+|---|---|
+| **Risque** | L'usager voit « envoyer-un-courriel » ou « telephoner » proposé pour un service qui n'affiche plus de courriel ou de téléphone. |
+| **Ampleur** | 111 services dont le `courriel` est retiré après la reprise, et 11 dont le `telephone` est retiré |
+| **Données Soliguide** | `entity.mail` et `entity.phones[].phoneNumber` sont remplis pour ces services : le retrait vient des traitements data·inclusion, pas des données Soliguide. |
+| **Traitement data·inclusion** | `modes_mobilisation` est calculé à partir des contacts Soliguide. Les contacts sont ensuite contrôlés : un courriel est retiré si son titulaire s'est opposé à sa diffusion (8 services) ou s'il est en erreur (103 services) ; un téléphone est retiré en cas d'opposition ou s'il est inexploitable (11 services). `modes_mobilisation` n'est pas recalculé après ce retrait. |
+| **Question** | — |
+| **Proposition** | Après le contrôle des contacts, retirer « envoyer-un-courriel » quand `courriel` est vide et « telephoner » quand `telephone` est vide, pour toutes les sources. |
+
+### 15. Publics prioritaires non repris quand l'accueil vaut 1 ✅
 
 | | |
 |---|---|
@@ -193,7 +217,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | — |
 | **Proposition** | Garder « tous-publics » dans `publics`, et ajouter dans `publics_precisions` une phrase nommant les publics accueillis en priorité, d'après les quatre listes. |
 
-### 14. Services écartés faute de thématique (à valider)
+### 16. Services écartés faute de thématique (à valider)
 
 | | |
 |---|---|
@@ -204,7 +228,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Ces exclusions sont-elles toujours voulues ? Les spécialités médicales ne relèvent-elles pas de « accès aux soins », la psychiatrie de « santé mentale » ? |
 | **Proposition** | Revoir la liste en [§ 4.1 de mapping.md](mapping.md#41-catégories-de-services--thématiques) et y inscrire toutes les catégories. |
 
-### 15. Lieux sans commune ni coordonnées (à valider)
+### 17. Lieux sans commune ni coordonnées (à valider)
 
 | | |
 |---|---|
@@ -215,7 +239,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | Une voie vide est-elle un masquage volontaire de l'adresse ? |
 | **Proposition** | Créer l'adresse dans tous les cas, au moins avec la commune ; ne reprendre `position.adresse` que si ce n'est pas un masquage. |
 
-### 16. Présentiel et zone départementale par défaut (à valider)
+### 18. Présentiel et zone départementale par défaut (à valider)
 
 | | |
 |---|---|
@@ -226,7 +250,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question à Soliguide** | Ces hypothèses sont-elles raisonnables ? |
 | **Proposition** | Aucune à ce stade. |
 
-### 17. Nom propre des services non repris (à valider)
+### 19. Nom propre des services non repris (à valider)
 
 | | |
 |---|---|
@@ -237,7 +261,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Ce nom est-il fiable et destiné au public ? |
 | **Proposition** | L'utiliser quand il existe et diffère du libellé de la catégorie. |
 
-### 18. Champs propres à chaque catégorie non repris (à valider)
+### 20. Champs propres à chaque catégorie non repris (à valider)
 
 | | |
 |---|---|
@@ -248,7 +272,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Lesquels seraient utiles aux prescripteurs ? |
 | **Proposition** | Les ajouter à la description, ou s'en servir pour affiner les thématiques. |
 
-### 19. SIRET non repris (à valider)
+### 21. SIRET non repris (à valider)
 
 | | |
 |---|---|
@@ -259,7 +283,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Ce champ va-t-il se généraliser ? |
 | **Proposition** | Le reprendre dans `siret`, au moins quand la portée est « establishment ». |
 
-### 20. Réseaux sociaux non repris (à valider)
+### 22. Réseaux sociaux non repris (à valider)
 
 | | |
 |---|---|
@@ -270,7 +294,7 @@ Soliguide, et ce qu'en fait data·inclusion.
 | **Question** | Sont-ils utiles ? |
 | **Proposition** | Aucune à ce stade. |
 
-### 21. Champs en double dans la localisation (à valider)
+### 23. Champs en double dans la localisation (à valider)
 
 | | |
 |---|---|
@@ -355,3 +379,30 @@ pour 872 services alors que `modalities.inscription.checked` vaut `false`. Un
 réutilisateur ne peut pas savoir si le texte est un reliquat de saisie ou une
 exigence réelle. Proposition : vider la précision quand la case est décochée, ou
 cocher la case quand une précision est saisie.
+
+### Services sans moyen de contact
+
+Le courriel, les téléphones et le site sont portés par le lieu (`entity.mail`,
+`entity.phones[]`, `entity.website`). Un service n'a aucun champ de contact, et rien
+ne permet de lui en donner un différent de celui du lieu, comme `differentHours` le
+permet pour les horaires.
+
+- **Des contacts saisis dans les textes des services.** Environ 10 800 services
+  (11 %) contiennent ce qui ressemble à un téléphone, un courriel ou un lien dans
+  `services_all[].description` ou dans `modalities.appointment.precisions`,
+  `modalities.inscription.precisions` ou `modalities.orientation.precisions` : un
+  téléphone dans une de ces précisions pour environ 6 000 services, par exemple.
+  Ces chiffres viennent d'une recherche de motifs dans les textes et sont
+  approximatifs. Un réutilisateur ne peut pas extraire ces contacts de façon fiable.
+- **Des services sans aucun moyen de contact.** 633 lieux (2,2 %) n'ont ni
+  `entity.mail` ni numéro dans `entity.phones[].phoneNumber`. Pour 807 de leurs
+  services (0,8 % des services), `modalities.inconditionnel` ne vaut pas `true` : ils
+  demandent un rendez-vous, une inscription ou une orientation. Environ 220 d'entre
+  eux donnent un contact dans un de leurs textes ; environ 590 n'en donnent nulle
+  part. 244 de ces 633 lieux ont un `entity.website`, sans que rien ne dise s'il
+  permet la démarche.
+
+Proposition : permettre de saisir un courriel, un téléphone et un lien propres au
+service ; demander un moyen de contact quand un rendez-vous, une inscription ou une
+orientation est exigé ; distinguer le site du lieu d'un lien de prise de rendez-vous
+ou d'inscription en ligne.

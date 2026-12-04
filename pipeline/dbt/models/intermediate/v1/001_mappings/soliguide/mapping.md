@@ -40,7 +40,6 @@ pas repris :
 |---|---|---|
 | Lieux que Soliguide tient lui-même de dora (`sources[].name` = « dora »), pour ne pas les compter deux fois | 1 221 lieux et leurs 5 464 services | 28 652 lieux, 110 530 services |
 | Lieux hors de France (`position.country` différent de « fr ») | 0 | idem |
-| Lieux en double : quand deux lieux portent un même service (`serviceObjectId` identique), seul le lieu modifié le plus récemment est gardé | 0 | idem |
 | Services sans identifiant (`serviceObjectId` absent) | 0 | idem |
 | Services dont la catégorie ne correspond à aucune thématique data·inclusion (voir [§ 4.1](#41-catégories-de-services--thématiques)) | 7 719 services | 102 811 services |
 
@@ -52,7 +51,7 @@ Deux conséquences à connaître :
 - 2 302 lieux n'ont pas d'adresse data·inclusion, car ils n'ont ni voie
   (`position.address`) ni complément (`position.additionalInformation`). Leur
   structure et leurs services sont repris, mais sans commune, code postal ni
-  coordonnées (voir [spec.md](spec.md#15-lieux-sans-commune-ni-coordonnées-à-valider)).
+  coordonnées (voir [spec.md](spec.md#17-lieux-sans-commune-ni-coordonnées-à-valider)).
 
 ## 2. Vue Soliguide
 
@@ -83,7 +82,7 @@ Taux calculés sur les 29 873 lieux.
 | `name` | 100 % | `structure.nom` |
 | `description` | > 99,9 % | `structure.description` ; ajouté à la fin de `service.description` |
 | `seo_url` | 100 % | `structure.lien_source`, `service.lien_source` |
-| `updatedAt` | 100 % | `structure.date_maj`, `service.date_maj` ; sert aussi à départager les lieux en double |
+| `updatedAt` | 100 % | `structure.date_maj`, `service.date_maj` |
 | `createdAt` | 100 % | Non utilisé |
 | `status` | 100 % | Non utilisé (toujours « ONLINE ») |
 | `visibility` | 100 % | Non utilisé (toujours « ALL ») |
@@ -96,7 +95,7 @@ Taux calculés sur les 29 873 lieux.
 
 | Champ | Taux de remplissage | Utilisation |
 |---|---|---|
-| `entity.mail` | 76 % | `structure.courriel`, `service.courriel` |
+| `entity.mail` | 76 % | `structure.courriel`, `service.courriel`, `service.modes_mobilisation` |
 | `entity.website` | 78 % | `structure.site_web` |
 | `entity.phones` | 95 % | Liste des téléphones, voir [§ 2.3](#23-téléphones-du-lieu-entityphones) |
 | `entity.facebook` | 31 % | Non utilisé |
@@ -172,7 +171,7 @@ propres publics (`differentPublics` à « faux »).
 |---|---|---|
 | `newhours.monday` … `newhours.sunday` (`open`, `timeslot[].start`, `timeslot[].end`) | 100 % — dont 91 % avec au moins un jour ouvert | `structure.horaires_accueil`, `service.horaires_accueil` |
 | `newhours.closedHolidays` | 100 % | `structure.horaires_accueil`, `service.horaires_accueil` (mention jours fériés) |
-| `newhours.description` | 0,5 % | `structure.horaires_accueil`, `service.horaires_accueil` (texte ajouté à la suite) |
+| `newhours.description` | 0,5 % | Non utilisé |
 | `newhours.<jour>.day` | 0 % | Non utilisé (présent sur 2 % des lieux, toujours vide) |
 | `newhours.isTemp` | 1,1 % — dont 0 % vrai | Non utilisé |
 
@@ -213,7 +212,7 @@ propres publics (`differentPublics` à « faux »).
 
 | Champ | Taux de remplissage | Utilisation |
 |---|---|---|
-| `serviceObjectId` | 100 % | `service.id` ; sert aussi à repérer les lieux en double |
+| `serviceObjectId` | 100 % | `service.id` |
 | `category` | 100 % | `service.nom`, `service.type`, `service.thematiques` ; filtre : un service sans thématique est écarté |
 | `description` | 75 % | `service.description` |
 | `name` | 26 % | Non utilisé |
@@ -278,7 +277,7 @@ propres publics (`differentPublics` à « faux »).
 | `differentHours` | 100 % — dont 12 % vrai | Condition : les horaires du service remplacent ceux du lieu |
 | `hours.monday` … `hours.sunday` (`open`, `timeslot[].start`, `timeslot[].end`) | 100 % — dont 93 % avec au moins un jour ouvert | `service.horaires_accueil` |
 | `hours.closedHolidays` | 99,9 % | `service.horaires_accueil` (mention jours fériés) |
-| `hours.description` | < 0,1 % | `service.horaires_accueil` (texte ajouté à la suite) |
+| `hours.description` | < 0,1 % | Non utilisé |
 | `hours.<jour>.day` | 0 % | Non utilisé |
 | `hours.isTemp` | < 0,1 % — dont 0 % vrai | Non utilisé |
 
@@ -289,7 +288,7 @@ plusieurs.
 
 | Champ | Taux de remplissage | Utilisation |
 |---|---|---|
-| `phoneNumber` | 100 % | `structure.telephone`, `service.telephone` (un seul numéro retenu par lieu) |
+| `phoneNumber` | 100 % | `structure.telephone`, `service.telephone` (un seul numéro retenu par lieu), `service.modes_mobilisation` |
 | `label` | 48 % | Sert à choisir le numéro retenu |
 | `countryCode` | 100 % | Non utilisé |
 | `isSpecialPhoneNumber` | 100 % — dont 4,2 % vrai | Non utilisé |
@@ -368,9 +367,9 @@ le lieu et le service :
 | `zone_eligibilite` | `position.departmentCode` du lieu | Le département du lieu |
 | `contact_nom_prenom` | — | Non renseigné |
 | `lien_mobilisation` | — | Non renseigné |
-| `modes_mobilisation` | `modalities.inconditionnel`, `modalities.orientation.checked` | Toujours « envoyer-un-courriel » et « telephoner ». « se-presenter » est ajouté si l'accueil est inconditionnel et qu'aucune orientation n'est demandée (modalités du service ou du lieu selon l'héritage) |
+| `modes_mobilisation` | `entity.mail`, `entity.phones[].phoneNumber`, `modalities.inconditionnel`, `modalities.orientation.checked` | « envoyer-un-courriel » si `entity.mail` est renseigné. « telephoner » si le lieu a un numéro de téléphone. « se-presenter » si l'accueil est inconditionnel et qu'aucune orientation n'est demandée (modalités du service ou du lieu selon l'héritage). Non renseigné si aucun des trois ne s'applique |
 | `mobilisable_par` | `modalities.orientation.checked` | « professionnels » seulement si une orientation est demandée ; sinon « professionnels » et « usagers » (modalités du service ou du lieu selon l'héritage) |
-| `mobilisation_precisions` | `modalities.appointment.precisions`, `modalities.inscription.precisions`, `modalities.orientation.precisions` | Les trois précisions (rendez-vous, inscription, orientation) mises bout à bout, un paragraphe chacune (modalités du service ou du lieu selon l'héritage) |
+| `mobilisation_precisions` | `modalities.appointment.precisions`, `modalities.inscription.precisions`, `modalities.orientation.precisions` | Les trois précisions (rendez-vous, inscription, orientation) mises bout à bout, un paragraphe chacune (modalités du service ou du lieu selon l'héritage). Non renseigné si aucune des trois n'est remplie |
 | `volume_horaire_hebdomadaire` | — | Non renseigné |
 | `nombre_semaines` | — | Non renseigné |
 | `horaires_accueil` | `tempInfos.closure.actif`, `differentHours`, `hours`, `tempInfos.hours`, `newhours` | Premier cas applicable : (1) fermeture temporaire du lieu → « fermeture temporaire » ; (2) le service a ses propres horaires → horaires du service ; (3) horaires temporaires du lieu actifs → horaires temporaires ; (4) sinon horaires habituels du lieu. Conversion décrite en [§ 3.4](#34-conversion-des-horaires) |
@@ -415,8 +414,7 @@ texte d'OpenStreetMap (`opening_hours`) :
   « `Mo 08:30-12:00,14:00-17:00 open` ». Les heures Soliguide sont des nombres
   (830 pour 8 h 30) remis au format heures:minutes ;
 - les jours sont séparés par des virgules ;
-- si un commentaire accompagne les horaires (`description`), il est ajouté à la
-  suite, après un point-virgule ;
+- le commentaire qui accompagne les horaires (`description`) n'est pas repris ;
 - jours fériés (`closedHolidays`) : « CLOSED » ajoute « `; PH closed` », « OPEN »
   ajoute « `; PH open` », « UNKNOWN » n'ajoute rien ;
 - une fermeture temporaire du lieu donne le texte « `closed "fermeture temporaire"` ».
