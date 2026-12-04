@@ -1,4 +1,6 @@
 apache-airflow[amazon,fab,postgres,s3fs,sentry,slack,ssh,standard,uv]
 
+# sensors run outside of the tasks virtualenv
+anthropic
 pytest
 requests-mock

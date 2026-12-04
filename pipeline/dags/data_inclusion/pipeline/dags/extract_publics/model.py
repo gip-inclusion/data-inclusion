@@ -1,6 +1,3 @@
-import uuid
-from collections.abc import Callable
-
 import pendulum
 import polars as pl
 
@@ -8,8 +5,6 @@ import polars as pl
 def validate_services_df(services_df: pl.DataFrame) -> pl.DataFrame:
     expected = pl.Schema(
         {
-            "id": pl.String,
-            "publics": pl.List(pl.String),
             "publics_precisions": pl.String,
         },
     )
@@ -20,128 +15,127 @@ def validate_services_df(services_df: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def validate_profils_df(profils_df: pl.DataFrame) -> pl.DataFrame:
+def normalize_services_df(services_df: pl.DataFrame) -> pl.DataFrame:
+    # collapse whitespaces and discard texts without any letter
+    precisions = (
+        pl.col("publics_precisions").str.replace_all(r"\s+", " ").str.strip_chars()
+    )
+
+    return services_df.with_columns(
+        publics_precisions=pl.when(precisions.str.contains(r"\p{L}"))
+        .then(precisions)
+        .otherwise(None)
+    )
+
+
+def validate_extractions_df(extractions_df: pl.DataFrame) -> pl.DataFrame:
+    # one row per distinct input
     expected = pl.Schema(
         {
-            "extraction_id": pl.String,
-            "extracted_at": pl.Datetime(time_zone="UTC"),
-            "reason": pl.String,
-            "profils_total": pl.Int64,
-            "profils_number": pl.Int64,
-            "input__publics": pl.List(pl.String),
             "input__publics_precisions": pl.String,
-            "output__age__max": pl.Int64,
-            "output__age__min": pl.Int64,
-            "output__age": pl.String,
-            "output__genre": pl.String,
-            "output__activite": pl.String,
-            "output__allocation": pl.String,
-            "output__statut_administratif": pl.String,
-            "output__lieu_residence": pl.String,
-            "output__handicap": pl.Boolean,
-            "output__famille": pl.Boolean,
-            "output__adherent": pl.Boolean,
+            # list of profiles (dicts), empty if the input does not describe any
+            "output__profils": pl.Object,
+            "extracted_at": pl.Datetime(time_zone="UTC"),
+            "model": pl.String,
+            "prompt_hash": pl.String,
+            "run_id": pl.String,
         },
     )
 
-    return profils_df.with_columns(
+    return extractions_df.with_columns(
         pl.col("extracted_at").dt.convert_time_zone("UTC"),
     ).match_to_schema(schema=expected)
 
 
-def int__extracted_profiles(
-    services_df: pl.DataFrame,
-    extract_fn: Callable[[str], dict | None],
-) -> pl.DataFrame | None:
-    services_df = validate_services_df(services_df)
-
-    services_df = pl.union(
-        [
-            services_df.filter(
-                pl.col("publics").is_null() & pl.col("publics_precisions").is_not_null()
-            ).with_columns(reason=pl.lit("missing_publics")),
-            services_df.filter(
-                pl.col("publics").list.contains("tous-publics")
-                & pl.col("publics_precisions").is_not_null()
-            ).with_columns(reason=pl.lit("tous_publics")),
-        ]
-    ).unique(subset="id", keep="first")
-
-    if services_df.is_empty():
-        print("No new data, skipping.")
+def validate_existing_df(existing_df: pl.DataFrame | None) -> pl.DataFrame | None:
+    if existing_df is None or len(existing_df) == 0:
         return None
 
-    print("Extractions to do:")
-    print(
-        services_df.group_by(pl.col("reason"))
-        .agg(pl.len())
-        .sort(
-            by=[
-                pl.col("reason"),
-                pl.col("len"),
-            ],
-            descending=True,
+    return validate_extractions_df(existing_df)
+
+
+def select_inputs(
+    services_df: pl.DataFrame,
+    existing_df: pl.DataFrame | None = None,
+    limit: int | None = None,
+) -> list[str]:
+    """Return the distinct usable texts that still have to be extracted."""
+    services_df = validate_services_df(services_df)
+    services_df = normalize_services_df(services_df=services_df)
+    existing_df = validate_existing_df(existing_df)
+
+    inputs_df = (
+        services_df.filter(pl.col("publics_precisions").is_not_null())
+        .select(input__publics_precisions=pl.col("publics_precisions"))
+        .unique(maintain_order=True)
+    )
+
+    if existing_df is not None:
+        # incremental run: consider only unseen inputs
+        inputs_df = inputs_df.join(
+            other=existing_df,
+            on="input__publics_precisions",
+            how="anti",
+        )
+
+    print(f"Extractions to do: {len(inputs_df)}")
+
+    if limit is not None and len(inputs_df) > limit:
+        inputs_df = inputs_df.sample(n=limit, shuffle=True)
+
+    return inputs_df["input__publics_precisions"].to_list()
+
+
+def int__extracted_profiles(
+    extractions: dict[str, dict | None],
+    model: str,
+    prompt_hash: str,
+    run_id: str,
+    existing_df: pl.DataFrame | None = None,
+) -> pl.DataFrame | None:
+    """Build the extractions table from the extractions of a batch, by input."""
+    existing_df = validate_existing_df(existing_df)
+    existing_inputs = (
+        set(existing_df["input__publics_precisions"])
+        if existing_df is not None
+        else set()
+    )
+
+    inputs = [
+        input
+        for input, extraction in extractions.items()
+        # failed extractions are left out, in order to be retried by the next run
+        if extraction is not None
+        # a batch loaded twice must not duplicate its inputs
+        and input not in existing_inputs
+    ]
+
+    if len(inputs) == 0:
+        print("No new extraction, skipping.")
+        return None
+
+    results_df = pl.DataFrame(
+        data={
+            "input__publics_precisions": pl.Series(values=inputs, dtype=pl.String),
+            # built as a series: polars would otherwise pad the profiles with null keys
+            "output__profils": pl.Series(
+                values=[extractions[input].get("profils") or [] for input in inputs],
+                dtype=pl.Object,
+            ),
+        }
+    )
+
+    results_df = validate_extractions_df(
+        results_df.with_columns(
+            extracted_at=pl.lit(pendulum.now(tz="Europe/Paris")),
+            model=pl.lit(model),
+            prompt_hash=pl.lit(prompt_hash),
+            run_id=pl.lit(run_id),
         )
     )
 
-    # TODO: remove this arbitrary limit
-    # There is currently too many services to process, which might be too costly
-    # We should implement incremental processing and further filter the services
-    # to process. Also use the batch api.
-    if len(services_df) > 100:
-        services_df = services_df.sample(n=100, shuffle=True)
+    if existing_df is not None:
+        # incremental run: append results to existing_df
+        results_df = pl.concat([existing_df, results_df])
 
-    profils = []
-    for service_data in services_df.unique(
-        subset=pl.col("publics_precisions"),
-        keep="first",
-    ).iter_rows(named=True):
-        extraction_id = str(uuid.uuid4())
-        extraction_data = extract_fn(service_data["publics_precisions"])
-
-        if (
-            extraction_data is None
-            or "profils" not in extraction_data
-            or extraction_data["profils"] is None
-        ):
-            continue
-
-        for profil_number, profil_data in enumerate(extraction_data["profils"]):
-            if "age" in profil_data and isinstance(profil_data["age"], dict):
-                age = profil_data.pop("age")
-                if "min" in age:
-                    profil_data["age__min"] = age["min"]
-                if "max" in age:
-                    profil_data["age__max"] = age["max"]
-
-            profils.append(
-                {
-                    "extraction_id": extraction_id,
-                    "profils_total": len(extraction_data["profils"]),
-                    "profils_number": profil_number,
-                    "input__publics": service_data["publics"],
-                    "input__publics_precisions": service_data["publics_precisions"],
-                    "reason": service_data["reason"],
-                    "output__age": profil_data.get("age"),
-                    "output__age__max": profil_data.get("age__max"),
-                    "output__age__min": profil_data.get("age__min"),
-                    "output__genre": profil_data.get("genre"),
-                    "output__activite": profil_data.get("activite"),
-                    "output__allocation": profil_data.get("allocation"),
-                    "output__statut_administratif": profil_data.get(
-                        "statut_administratif"
-                    ),
-                    "output__lieu_residence": profil_data.get("lieu_residence"),
-                    "output__handicap": profil_data.get("handicap"),
-                    "output__famille": profil_data.get("famille"),
-                    "output__adherent": profil_data.get("adherent"),
-                }
-            )
-
-    profils_df = pl.DataFrame(data=profils).with_columns(
-        pl.lit(pendulum.now(tz="Europe/Paris"))
-        .dt.convert_time_zone("UTC")
-        .alias("extracted_at"),
-    )
-
-    return validate_profils_df(profils_df)
+    return results_df

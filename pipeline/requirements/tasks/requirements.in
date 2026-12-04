@@ -1,5 +1,6 @@
 apache-airflow[amazon,fab,postgres,s3fs,sentry,slack,ssh,standard,uv]
 
+anthropic
 beautifulsoup4
 data-inclusion-schema==1.0.9
 furl

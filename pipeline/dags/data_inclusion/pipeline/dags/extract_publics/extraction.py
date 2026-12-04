@@ -1,10 +1,15 @@
+import hashlib
+import json
 import re
 import textwrap
 from typing import Annotated, Literal, TypedDict
 
+import anthropic
 import mlflow
-import openai
-from pydantic import BaseModel, Field, model_validator
+from anthropic.types import Message
+from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
+from anthropic.types.messages.batch_create_params import Request
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from data_inclusion.pipeline.dags.extract_publics import constants
 
@@ -83,10 +88,27 @@ class Profil(BaseModel):
     handicap: bool | None = None
     famille: bool | None = None
     adherent: bool | None = None
+    malade: bool | None = None
+    aidant: bool | None = None
+    precarite: bool | None = None
+    autre: Annotated[
+        str | None,
+        Field(
+            description=textwrap.dedent("""\
+                À utiliser en dernier recours si aucun
+                autre champ ne semble correspondre.
+
+                Mettre l'extrait concerné.
+            """)
+        ),
+    ] = None
 
 
 class Extraction(BaseModel):
-    profils: list[Profil] | None = None
+    profils: Annotated[
+        list[Profil],
+        Field(description="Liste vide si la description ne précise aucun profil"),
+    ]
 
 
 class Exemple(TypedDict):
@@ -126,38 +148,159 @@ Ton rôle est d'extraire autant de profils que nécessaire.
 Règles à respecter:
 - n'extraire que les informations présentes dans la description
 - bien distinguer chaque profil possible
+- ne renvoyer aucun profil si la description n'en précise pas
 """  # noqa: E501
+
+USER_MESSAGES = [
+    "Description: {input}",
+    "Lexique: {lexique}",
+    "Exemple: {exemple}",
+]
+
+
+def const_to_enum(schema):
+    # `anthropic.transform_schema` keeps `enum` but drops `const`,
+    # which pydantic generates for single value literals
+    if isinstance(schema, list):
+        return [const_to_enum(item) for item in schema]
+    if isinstance(schema, dict):
+        schema = {key: const_to_enum(value) for key, value in schema.items()}
+        if "const" in schema:
+            schema["enum"] = [schema.pop("const")]
+    return schema
+
+
+OUTPUT_SCHEMA = anthropic.transform_schema(
+    const_to_enum(Extraction.model_json_schema())
+)
+
+# identifies everything sent to the model besides the input and the model itself
+PROMPT_HASH = hashlib.sha256(
+    json.dumps(
+        {
+            "system": SYSTEM_PROMPT,
+            "messages": USER_MESSAGES,
+            "lexique": LEXIQUE,
+            "exemples": EXEMPLES,
+            "schema": OUTPUT_SCHEMA,
+        },
+        default=lambda value: value.model_dump(),
+        sort_keys=True,
+    ).encode()
+).hexdigest()[:16]
+
+
+def input_key(input: str) -> str:
+    """Identify an input within a batch (custom_id), where results come unordered."""
+    return hashlib.sha256(input.encode()).hexdigest()[:32]
 
 
 class Profiler:
     def __init__(
         self,
         model: str | None = None,
-        temperature: float | None = None,
+        client: anthropic.Anthropic | None = None,
     ):
-        self.openai_client = openai.OpenAI(max_retries=5)
+        self.client = client or anthropic.Anthropic(max_retries=5)
         self.model = model or constants.DEFAULT_MODEL
-        self.temperature = temperature or constants.DEFAULT_TEMPERATURE
 
-    def extract(self, input: str) -> Extraction | None:
+    def params(self, input: str) -> MessageCreateParamsNonStreaming:
+        """Request shared by the sync and the batch extractions."""
         lexique = self.lexique(input=input)
         exemple = self.exemple(input=input)
 
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"Description: {input}"},
-            {"role": "user", "content": f"Lexique: {lexique}"},
-            {"role": "user", "content": f"Exemple: {exemple}"},
-        ]
-
-        completion = self.openai_client.chat.completions.parse(
+        return MessageCreateParamsNonStreaming(
             model=self.model,
-            messages=messages,
-            temperature=self.temperature,
-            response_format=Extraction,
+            max_tokens=constants.MAX_TOKENS,
+            system=SYSTEM_PROMPT,
+            messages=[
+                {
+                    "role": "user",
+                    "content": message.format(
+                        input=input,
+                        lexique=lexique,
+                        exemple=exemple,
+                    ),
+                }
+                for message in USER_MESSAGES
+            ],
+            output_config={
+                "format": {
+                    "type": "json_schema",
+                    "schema": OUTPUT_SCHEMA,
+                }
+            },
         )
 
-        return completion.choices[0].message.parsed
+    def parse(self, message: Message) -> Extraction | None:
+        if message.stop_reason != "end_turn":
+            print(f"Extraction stopped early: {message.stop_reason}")
+            return None
+
+        text = next(
+            (block.text for block in message.content if block.type == "text"),
+            None,
+        )
+        if text is None:
+            return None
+
+        try:
+            return Extraction.model_validate_json(text)
+        except ValidationError as error:
+            print(f"Invalid extraction: {error.error_count()} validation error(s)")
+            return None
+
+    def extract(self, input: str) -> Extraction | None:
+        message = self.client.messages.create(**self.params(input=input))
+
+        return self.parse(message=message)
+
+    def submit(self, inputs: list[str]) -> str:
+        """Create a message batch extracting the given inputs and return its id."""
+        batch = self.client.messages.batches.create(
+            requests=[
+                Request(
+                    custom_id=input_key(input=input), params=self.params(input=input)
+                )
+                for input in inputs
+            ]
+        )
+        print(f"Batch {batch.id} created with {len(inputs)} requests")
+
+        return batch.id
+
+    def collect(
+        self,
+        batch_id: str,
+        inputs: list[str],
+    ) -> dict[str, Extraction | None]:
+        """Return the extractions of an ended batch, for the inputs it contains.
+
+        Results only carry the custom_id of their request, so the inputs are needed
+        to tell which result belongs to which input. Inputs without a usable result
+        (error, expiry, invalid output) map to None.
+        """
+        batch = self.client.messages.batches.retrieve(message_batch_id=batch_id)
+        if batch.processing_status != "ended":
+            raise RuntimeError(f"Batch {batch_id} is still {batch.processing_status}")
+
+        print(f"Batch {batch.id} ended: {batch.request_counts}")
+
+        inputs_by_key = {input_key(input=input): input for input in inputs}
+
+        extractions: dict[str, Extraction | None] = {}
+        for response in self.client.messages.batches.results(message_batch_id=batch_id):
+            if response.custom_id not in inputs_by_key:
+                continue
+
+            input = inputs_by_key[response.custom_id]
+            extractions[input] = (
+                self.parse(message=response.result.message)
+                if response.result.type == "succeeded"
+                else None
+            )
+
+        return extractions
 
     def exemple(self, input: str) -> list[Exemple] | None:
         return [
@@ -192,8 +335,30 @@ def extract(input: str) -> dict | None:
     return extraction.model_dump(exclude_none=True)
 
 
+def submit(inputs: list[str]) -> str:
+    return Profiler().submit(inputs=inputs)
+
+
+def collect(batch_id: str, inputs: list[str]) -> dict[str, dict | None]:
+    extractions = Profiler().collect(batch_id=batch_id, inputs=inputs)
+
+    # one trace per input, as in `extract`, so that runs keep feeding the eval dataset
+    @mlflow.trace
+    def _extract(input: str) -> Extraction | None:
+        return extractions[input]
+
+    return {
+        input: extraction.model_dump(exclude_none=True)
+        if (extraction := _extract(input=input)) is not None
+        else None
+        for input in extractions
+    }
+
+
 if __name__ == "__main__":
     import sys
 
     profiler = Profiler()
-    print(profiler.extract(input=" ".join(sys.argv[1:])))
+    extraction = profiler.extract(input=" ".join(sys.argv[1:]))
+    if extraction is not None:
+        print(extraction.model_dump_json(indent=2, exclude_none=True))
