@@ -43,9 +43,8 @@ final AS (
         organismes_formateurs.raison_sociale_formateur                                   AS "nom",
         date_maj.date_maj                                                                AS "date_maj",
         FORMAT(
-            'https://www.intercariforef.org/formations/%s/organisme-%s.html',
-            SLUGIFY(organismes_formateurs.raison_sociale_formateur),
-            organismes_formateurs.numero
+            'https://www.intercariforef.org/outils/recherche-quiforme/etablissements/%s',
+            organismes_formateurs.siret_formateur__siret
         )                                                                                AS "lien_source",
         organismes_formateurs.siret_formateur__siret                                     AS "siret",
         COALESCE(

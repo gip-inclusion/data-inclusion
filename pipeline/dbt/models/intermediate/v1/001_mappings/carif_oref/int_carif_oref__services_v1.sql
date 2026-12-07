@@ -146,9 +146,9 @@ final AS (
             E'\n\n'
         )                                                            AS "description",
         COALESCE(formations.url_formation[1], FORMAT(
-            'https://www.intercariforef.org/formations/%s/formation-%s_%s.html',
-            SLUGIFY(formations.intitule_formation),
+            'https://www.intercariforef.org/outils/recherche-offreinfo/formations/sessions/%s/%s/%s',
             formations.numero,
+            actions.numero,
             SUBSTRING(actions.numero, 4)
         ))                                                           AS "lien_source",
         'formation'                                                  AS "type",
