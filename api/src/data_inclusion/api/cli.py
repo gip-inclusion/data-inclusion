@@ -13,6 +13,7 @@ import pyarrow.parquet as pq
 import s3fs
 import sentry_sdk
 import sqlalchemy as sqla
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from data_inclusion.api import auth
@@ -30,6 +31,7 @@ ANALYTICS_EXPORT_CHUNK_SIZE = 10_000
 sentry_sdk.init(
     dsn=settings.SENTRY_DSN,
     environment=settings.ENV,
+    integrations=[LoggingIntegration(level=None, event_level=logging.ERROR)],
 )
 
 

@@ -1,9 +1,11 @@
 import json
+import logging
 import re
 from pathlib import Path
 
 import jinja2
 import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 import fastapi
 from fastapi.middleware import cors, gzip, trustedhost
@@ -37,18 +39,29 @@ def scrub_tokens(event, hint):
     return json.loads(re.sub(r"eyJ[\w-]+\.[\w-]+\.[\w-]+", "[Filtered]", event))
 
 
+def init_sentry(settings: config.Settings, **options) -> None:
+    sentry_sdk.init(
+        **{
+            "dsn": settings.SENTRY_DSN,
+            # IP address & headers are collected by default, useful to identify bots
+            "traces_sample_rate": 0.1,
+            # 10% of the processes will profile their sampled requests
+            "profile_session_sample_rate": 0.1,
+            "profile_lifecycle": "trace",
+            "environment": settings.ENV,
+            "before_send": scrub_tokens,
+            "before_send_span": scrub_tokens,
+            # error logs create issues, info logs are kept as breadcrumbs
+            "integrations": [LoggingIntegration(level=None, event_level=logging.ERROR)],
+        }
+        | options
+    )
+
+
 def create_app(settings: config.Settings) -> fastapi.FastAPI:
     if settings.ENV in ["prod", "staging"]:
         # sentry must be initialized before app
-        sentry_sdk.init(
-            dsn=settings.SENTRY_DSN,
-            send_default_pii=True,  # get IP address & headers, useful to identify bots
-            traces_sample_rate=0.1,
-            profiles_sample_rate=0.1,  # 10% of sampled requests will also be profiled
-            environment=settings.ENV,
-            before_send=scrub_tokens,
-            before_send_transaction=scrub_tokens,
-        )
+        init_sentry(settings=settings)
 
     description = jinja2.Template(
         API_DESCRIPTION_PATH.read_text(), autoescape=False
