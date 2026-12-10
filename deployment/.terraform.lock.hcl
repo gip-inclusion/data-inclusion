@@ -23,23 +23,23 @@ provider "registry.terraform.io/hashicorp/random" {
 }
 
 provider "registry.terraform.io/scaleway/scaleway" {
-  version     = "2.93.0"
+  version     = "2.94.1"
   constraints = ">= 2.91.0"
   hashes = [
-    "h1:iAMa8IsQXvI0h4bKIe24SK+OVGHeYUp5WGyB/IV1Gds=",
-    "h1:lcZHiEkSeM58IvcEEGGbqRHUfkL5HEoLOjFkQX3CQ9Y=",
-    "zh:083f4a497f4e33987da8b9dbe9ffbfc137c0f4b602b3973f63ffd39f311c1c7c",
-    "zh:0c41130c530417778092ec090922ec788743ac7cdc7ac9204376c8d7db166a6c",
-    "zh:1d580c3606a2e4342cf1fd6bec5174e494729c7bf6315f84c56d58e593b5eb1f",
-    "zh:22f1bd1d8622c57b0bcc7e371f029027624dc64e73f577ff1f91991852e2634e",
-    "zh:36eac632abe74b801d381f9cb51c3dba704aafd804fed82b94b586d02256e3e4",
-    "zh:5c489280410b46c1c452850113968c42a2e7a4b7ec0322356d2acc86dd06678c",
-    "zh:64ef6d914eb034aa821144bd2c14eb59522d250776e446e9b66e9862ee04b337",
-    "zh:68eee369c2cf063aa66d7ddbacdfb8ad9438094fda36f0bb65e1411097394de9",
-    "zh:8ec309a84071735b51fe0a0adf7296027329e9639e41ccc78607b4bd695fdd51",
-    "zh:948bae45b18c55354216503daa0b49ac63a03c6f0b7b64a3915731495486a7ee",
-    "zh:a5abf7e0294b3f8aef9ff1f071b0bfb60c06ae3d4f1d651fa257a988967a12c6",
-    "zh:da01c28cf7ff4137cc4678edc61b91d31a0b4d4a79fef36b4485d6cac05f69b0",
-    "zh:f09892855e89c3372ee9381d8e509b89e1efd86c2d23cc3d4a9bdbf8f9c7d2f7",
+    "h1:1wgbgHbyticqF8yQpxG2SJ4ZjEJ/xuoYXJds51Msgfw=",
+    "h1:USANEJU1of9nj2RJCyWVSm5r6FmrZhNBIa76cZZ0lsA=",
+    "zh:22afc2e9d7a7247e5ddfda06cb396331beb1bbe5e5bb5fec055e1078fe023fb8",
+    "zh:2cabe1f1b267ff3d560698fc23a3e28315b907c2ac3a98f3f8f42b1b39622e4a",
+    "zh:56e699177193044b4445b89fa480585a28666dd2a18a94dd0fdb6ea752e3971d",
+    "zh:8b30ef7e6a718dc5f781fe167e90038cc558b9430d2690a099611a403a361173",
+    "zh:8ff5e3558a8e4fb31006397cb2657b92993147a9a15caaa624c2bb3a3a0ad8ff",
+    "zh:a63b75061dbaff1bc1f609ee80d997cf35ec5c2907847038c108884952198cfa",
+    "zh:aa98106e37accec51043c0d3c9ca46d58bb9b309ef7727580f2dcaf4760e2f75",
+    "zh:b914d698d1df52a710b08b73ccc1d44d8531e59f23eafbfec729ae2a7a6a2eb8",
+    "zh:c4b1175267cc73decbaf1e7b03dcd678dc17cc83ae459353b0bc15360d8a352f",
+    "zh:d19f42cb3397186b1cf24f66778ba2fdb76b24b8c040434eaff6eff3c76c3c4c",
+    "zh:ed4098af202f59cfff5a9111b45180ed5bc867aea03dbf4d9dc24128f0afc0fd",
+    "zh:f2e4dc82df2f36dfe74fb66fb9559883011db8a939731d8f313d2ac8c8b103f3",
+    "zh:fc91195892c01e25b3a1604259dc062fd173b8e1578e53a13162141246d509ec",
   ]
 }
