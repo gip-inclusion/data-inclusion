@@ -4828,7 +4828,7 @@
     },
     "servers": [
       {
-        "description": "test",
+        "description": "prod",
         "url": "http://testserver"
       }
     ]
