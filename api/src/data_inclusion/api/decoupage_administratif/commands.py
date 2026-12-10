@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import sentry_sdk
 from furl import furl
+from sentry_sdk.integrations.logging import LoggingIntegration
 from sqlalchemy import types
 from sqlalchemy.dialects.postgresql import insert
 
@@ -17,6 +18,7 @@ logger = logging.getLogger(__name__)
 sentry_sdk.init(
     dsn=settings.SENTRY_DSN,
     environment=settings.ENV,
+    integrations=[LoggingIntegration(level=None, event_level=logging.ERROR)],
 )
 
 
