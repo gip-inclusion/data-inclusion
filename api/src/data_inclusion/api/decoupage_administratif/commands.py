@@ -38,14 +38,19 @@ def import_communes():
 
     base_url = furl(constants.GEO_API_URL)
 
+    logger.info(f"Fetching communes from {base_url.url}...")
     communes_url = (base_url / "communes").set(query_params=query_params).url
     communes_df = pd.read_json(communes_url, dtype=dtypes)
+    logger.info(f"Fetched {len(communes_df)} communes")
 
     communes_associees_deleguees_url = (
         (base_url / "communes_associees_deleguees").set(query_params=query_params).url
     )
     communes_associees_deleguees_df = pd.read_json(
         communes_associees_deleguees_url, dtype=dtypes
+    )
+    logger.info(
+        f"Fetched {len(communes_associees_deleguees_df)} communes associées/déléguées"
     )
 
     districts_url = (
@@ -54,6 +59,7 @@ def import_communes():
         .url
     )
     districts_df = pd.read_json(districts_url, dtype=dtypes)
+    logger.info(f"Fetched {len(districts_df)} arrondissements municipaux")
 
     # order matters for dropping duplicates
     df = pd.concat([communes_df, communes_associees_deleguees_df, districts_df])
@@ -62,7 +68,9 @@ def import_communes():
     # sometimes when communes are merged, the resulting commune has the code
     # of one of the old communes AND the old commune remains in the database as a
     # "commune associée" or "commune déléguée".
+    rows_before_dedup = len(df)
     df = df.drop_duplicates(subset=["code"], keep="first")
+    logger.info(f"Dropped {rows_before_dedup - len(df)} duplicated codes")
 
     df = df.rename(
         columns={
@@ -83,7 +91,7 @@ def import_communes():
     df = df.sort_values(by="code")
 
     commune_data_list = df.to_dict(orient="records")
-    stmt = insert(models.Commune).values(commune_data_list)
+    stmt = insert(models.Commune)
 
     column_names = [
         "code",
@@ -99,6 +107,11 @@ def import_communes():
         set_={col: getattr(stmt.excluded, col) for col in column_names},
     )
 
+    logger.info(f"Upserting {len(commune_data_list)} communes...")
     with db.SessionLocal() as session:
-        session.execute(stmt)
+        # pass rows as executemany parameters so that sqlalchemy batches the
+        # insert: a single statement would exceed the postgres limit of 65535
+        # bind parameters
+        session.execute(stmt, commune_data_list)
         session.commit()
+    logger.info(f"{len(commune_data_list)} communes imported.")
