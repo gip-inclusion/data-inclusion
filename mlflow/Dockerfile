@@ -1,4 +1,4 @@
-FROM ghcr.io/mlflow/mlflow:v3.18.0-full@sha256:a8459ca08b1e8a0dc287b4e226d4f2338f56052d7e2d333a4aa5891be0670919
+FROM ghcr.io/mlflow/mlflow:v3.18.1-full@sha256:ed4e82fb823d9c3c9c99ceeb94c4d5cfcca2d07e968d4b5e29919ee7a8132faf
 
 # extra dependencies of mlflow[auth], installed at build time rather than at startup
 COPY requirements.txt requirements.txt
