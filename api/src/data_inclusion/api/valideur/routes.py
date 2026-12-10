@@ -2,14 +2,11 @@ import threading
 from pathlib import Path
 from typing import Annotated
 
-import numpy as np
-import pandas as pd
-
 import fastapi
 from fastapi import templating
 
 from data_inclusion.api.core import db
-from data_inclusion.api.valideur import readers, services, utils
+from data_inclusion.api.valideur import readers, services as valideur_services
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -17,7 +14,7 @@ app = fastapi.FastAPI()
 
 templates = templating.Jinja2Templates(directory=TEMPLATES_DIR)
 
-MAX_FILE_SIZE_BYTES = 5_000_000
+MAX_FILE_SIZE_BYTES = readers.MAX_FILE_SIZE_BYTES
 
 analyze_lock = threading.Lock()
 
@@ -44,67 +41,47 @@ def valideur_exception_handler(
     )
 
 
+def _to_upload(file: fastapi.UploadFile | None) -> readers.Upload | None:
+    # browsers send an empty file input as a part with an empty filename
+    if file is None or not file.filename:
+        return None
+
+    if file.size > MAX_FILE_SIZE_BYTES:
+        raise fastapi.HTTPException(status_code=413)
+
+    return readers.Upload(file=file.file, filename=file.filename)
+
+
 @app.post(path="/fragments/analyze")
 def results(
     request: fastapi.Request,
-    dataset: Annotated[fastapi.UploadFile, fastapi.File()],
+    dataset: Annotated[fastapi.UploadFile | None, fastapi.File()] = None,
+    structures: Annotated[fastapi.UploadFile | None, fastapi.File()] = None,
+    services: Annotated[fastapi.UploadFile | None, fastapi.File()] = None,
     db_session=fastapi.Depends(db.get_session),
 ):
-    if dataset.size > MAX_FILE_SIZE_BYTES:
-        raise fastapi.HTTPException(status_code=413)
+    uploads = {
+        "xlsx": _to_upload(file=dataset),
+        "structures_json": _to_upload(file=structures),
+        "services_json": _to_upload(file=services),
+    }
 
     # one analysis at a time per worker
     if analyze_lock.locked():
         raise fastapi.HTTPException(status_code=503)
     with analyze_lock:
-        structures_df, services_df = readers.read_file(
-            file=dataset.file, filename=dataset.filename
-        )
-        errors_df = pd.DataFrame(
-            services.validate_dataset(
-                db_session=db_session,
-                structures_data=structures_df.to_dict(orient="records"),
-                services_data=services_df.to_dict(orient="records"),
-            ),
-            columns=["schema", "line", "field", "value", "message"],
-        )
-    errors_df = errors_df.replace({np.nan: None})
-
-    summary_dict = {
-        "structures": {
-            "total": len(structures_df),
-            "invalid": errors_df[errors_df["schema"] == "Structure"]["line"].nunique(),
-            "errors": len(errors_df[errors_df["schema"] == "Structure"]),
-        },
-        "services": {
-            "total": len(services_df),
-            "invalid": errors_df[errors_df["schema"] == "Service"]["line"].nunique(),
-            "errors": len(errors_df[errors_df["schema"] == "Service"]),
-        },
-    }
-
-    errors_df = (
-        errors_df.assign(value=errors_df["value"].astype(str))
-        .groupby(
-            by=["schema", "field", "value", "message"], as_index=False, dropna=False
-        )["line"]
-        .agg(lines=lambda lines: utils.display_ranges(list(lines)).replace("-", " à "))
-    )
-    errors_df = errors_df[["schema", "lines", "field", "value", "message"]]
-    errors_df = errors_df.sort_values(
-        by=["schema", "lines", "field"],
-        ascending=[False, True, True],
-    )
-    errors_df = errors_df.replace(np.nan, "")
-    errors_records = errors_df.to_dict("records")
+        data = readers.read_dataset(**uploads)
+        errors = valideur_services.validate_dataset(dataset=data, db_session=db_session)
+        report = valideur_services.build_report(dataset=data, errors=errors)
 
     return templates.TemplateResponse(
         request=request,
         name="fragments/results.html",
         context={
             "request": request,
-            "summary_dict": summary_dict,
-            "errors_records": errors_records,
+            "locus": data.locus,
+            "summary_dict": report.summary,
+            "errors_records": report.rows,
         },
     )
 
@@ -118,7 +95,7 @@ def valideur(
         name="valideur.html",
         context={
             "request": request,
-            "supported_file_types": readers.SupportedFileTypes,
+            "xlsx_file_type": readers.SupportedFileTypes.XLSX,
             "max_file_size_bytes": MAX_FILE_SIZE_BYTES,
         },
     )

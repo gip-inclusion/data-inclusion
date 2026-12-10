@@ -1,0 +1,15 @@
+[
+  {
+    "source": "mon-territoire",
+    "id": "structure-1",
+    "nom": "Centre social Le Tournesol",
+    "date_maj": "2026-01-01",
+    "code_postal": "750121",
+    "courriel": "pas une adresse"
+  },
+  {
+    "source": "mon-territoire",
+    "id": "structure-2",
+    "date_maj": "2026-01-01"
+  }
+]

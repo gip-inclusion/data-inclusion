@@ -1,4 +1,6 @@
+import dataclasses
 import enum
+import json
 import mimetypes
 import types
 import typing
@@ -26,9 +28,33 @@ class MissingSheetsException(ValideurException):
 
 SHEET_NAMES = ["Structures", "Services"]
 
+MAX_FILE_SIZE_BYTES = 5_000_000
+MAX_RECORDS = 10_000
+
 
 class SupportedFileTypes(enum.StrEnum):
     XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    JSON = "application/json"
+
+
+class Locus(enum.StrEnum):
+    """What a record position refers to."""
+
+    LINE = "line"  # xlsx row number
+    ELEMENT = "element"  # 1-based position in a JSON array
+
+
+@dataclasses.dataclass(frozen=True)
+class Record:
+    position: int
+    data: dict
+
+
+@dataclasses.dataclass(frozen=True)
+class Dataset:
+    locus: Locus
+    structures: list[Record]
+    services: list[Record]
 
 
 def _is_array_field(field_info: FieldInfo) -> bool:
@@ -69,7 +95,7 @@ def _is_truthy(value: str | None) -> bool:
     return value is not None and value.strip().lower() not in FALSY_STRINGS
 
 
-def read_xlsx(file: BinaryIO | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+def read_xlsx(file: BinaryIO | Path) -> Dataset:
     # xlsx files are zip archives: check their metadata before decompressing
     try:
         with zipfile.ZipFile(file) as zf:
@@ -91,23 +117,21 @@ def read_xlsx(file: BinaryIO | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         excel_file: pd.ExcelFile,
         sheet_name: str,
         model: type[v1.Structure] | type[v1.Service],
-    ) -> pd.DataFrame:
+    ) -> list[Record]:
         df = pd.read_excel(
             excel_file,
             sheet_name=sheet_name,
             dtype=str,
             header=None,
-            nrows=10_001,  # one more than allowed, to detect larger sheets
+            nrows=MAX_RECORDS + 1,  # one more than allowed, to detect larger sheets
         )
-        if len(df) > 10_000 or len(df.columns) > 500:
+        if len(df) > MAX_RECORDS or len(df.columns) > 500:
             raise ValideurException(f"Sheet {sheet_name} is too large")
         df = df.replace({np.nan: None})
         # update index to start at 1 instead of 0, to match line numbers in Excel
         df = df.set_axis(labels=df.index + 1, axis=0)
         # use first row as column names, and drop it from the data
         df = df[1:].rename(columns=df.iloc[0].to_dict())
-        # create a line column from the index
-        df = df.reset_index(drop=False, names=["line"])
         # drop description and example rows
         if "__ignore__" in df.columns:
             df = df[~df["__ignore__"].map(_is_truthy)]
@@ -121,7 +145,11 @@ def read_xlsx(file: BinaryIO | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                     .map(lambda lst: list(map(str.strip, lst)) if lst else None)
                 )
 
-        return df
+        # the index holds the excel row numbers
+        return [
+            Record(position=int(line), data=data)
+            for line, data in zip(df.index, df.to_dict(orient="records"))
+        ]
 
     with pd.ExcelFile(file, engine="openpyxl") as excel_file:
         missing_sheet_names = [
@@ -132,13 +160,14 @@ def read_xlsx(file: BinaryIO | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         if missing_sheet_names:
             raise MissingSheetsException(sheet_names=missing_sheet_names)
 
-        return (
-            _read(
+        return Dataset(
+            locus=Locus.LINE,
+            structures=_read(
                 excel_file=excel_file,
                 sheet_name="Structures",
                 model=v1.Structure,
             ),
-            _read(
+            services=_read(
                 excel_file=excel_file,
                 sheet_name="Services",
                 model=v1.Service,
@@ -146,29 +175,92 @@ def read_xlsx(file: BinaryIO | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         )
 
 
-_READ_FN_BY_FILETYPE = {
-    SupportedFileTypes.XLSX: read_xlsx,
-}
+def read_json(file: BinaryIO | Path) -> list[Record]:
+    """Read a JSON array of objects, as is: no type coercion."""
 
-
-def read_file(
-    file: BinaryIO | Path,
-    filename: str | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
     if isinstance(file, Path):
-        filename = file.name
+        with file.open("rb") as f:
+            return read_json(file=f)
 
-    if filename is None:
-        raise ValideurException("filename must be provided when file is a BinaryIO")
+    # one more byte than allowed, to detect larger files
+    content = file.read(MAX_FILE_SIZE_BYTES + 1)
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise ValideurException("JSON file is too large")
 
-    mime_type, _ = mimetypes.guess_type(filename)
+    try:
+        # utf-8-sig: tolerate a BOM, as some editors add one
+        value = json.loads(content.decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise ValideurException("Invalid JSON file") from exc
+
+    if not isinstance(value, list):
+        raise ValideurException("The top-level JSON value must be an array")
+
+    if len(value) > MAX_RECORDS:
+        raise ValideurException(f"Too many elements (max {MAX_RECORDS})")
+
+    for position, element in enumerate(value, start=1):
+        if not isinstance(element, dict):
+            raise ValideurException(f"Element {position} is not an object")
+
+    return [
+        Record(position=position, data=element)
+        for position, element in enumerate(value, start=1)
+    ]
+
+
+@dataclasses.dataclass(frozen=True)
+class Upload:
+    file: BinaryIO
+    filename: str | None
+
+
+def _check_file_type(upload: Upload, expected: SupportedFileTypes) -> None:
+    if upload.filename is None:
+        raise ValideurException("A filename must be provided")
+
+    mime_type, _ = mimetypes.guess_type(upload.filename)
 
     if mime_type is None:
         raise ValideurException(
-            f"Could not determine file type from filename: {filename}"
+            f"Could not determine file type from filename: {upload.filename}"
         )
 
-    if mime_type not in SupportedFileTypes:
+    if mime_type != expected:
         raise ValideurException(f"Unsupported file type: {mime_type}")
 
-    return _READ_FN_BY_FILETYPE[SupportedFileTypes(mime_type)](file)
+
+def read_dataset(
+    *,
+    xlsx: Upload | None = None,
+    structures_json: Upload | None = None,
+    services_json: Upload | None = None,
+) -> Dataset:
+    """Read either one xlsx workbook, or one JSON file per kind.
+
+    The kind of a JSON file comes from the field it was submitted in.
+    """
+
+    has_json = structures_json is not None or services_json is not None
+
+    if xlsx is None and not has_json:
+        raise ValideurException("No file submitted")
+
+    if xlsx is not None and has_json:
+        raise ValideurException("Submit either an xlsx file or JSON files, not both")
+
+    if xlsx is not None:
+        _check_file_type(upload=xlsx, expected=SupportedFileTypes.XLSX)
+        return read_xlsx(file=xlsx.file)
+
+    def _read(upload: Upload | None) -> list[Record]:
+        if upload is None:
+            return []
+        _check_file_type(upload=upload, expected=SupportedFileTypes.JSON)
+        return read_json(file=upload.file)
+
+    return Dataset(
+        locus=Locus.ELEMENT,
+        structures=_read(upload=structures_json),
+        services=_read(upload=services_json),
+    )

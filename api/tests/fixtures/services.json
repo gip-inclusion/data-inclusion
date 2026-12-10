@@ -1,0 +1,11 @@
+[
+  {
+    "source": "mon-territoire",
+    "id": "service-1",
+    "structure_id": "structure-1",
+    "nom": "Aide aux démarches",
+    "description": "Accompagnement aux démarches administratives en ligne.",
+    "date_maj": "2026-01-01",
+    "thematiques": "numerique--realiser-des-demarches-administratives"
+  }
+]

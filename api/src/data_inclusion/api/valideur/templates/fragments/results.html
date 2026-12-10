@@ -9,7 +9,7 @@
     </div>
 {% else %}
     <div class="fr-alert fr-alert--success fr-mb-3w">
-        <p>Votre fichier est conforme au schéma data·inclusion !</p>
+        <p>Vos données sont conformes au schéma data·inclusion !</p>
     </div>
 {% endif %}
 <section class="fr-mb-4w">
@@ -74,7 +74,13 @@
                             <tr>
                                 <th class="fr-col--xs" scope="col">Typologie</th>
                                 <th class="fr-col--xs" scope="col">Champ</th>
-                                <th class="fr-col--xs" scope="col">Ligne(s)</th>
+                                <th class="fr-col--xs" scope="col">
+                                    {% if locus == "element" %}
+                                        Élément(s)
+                                    {% else %}
+                                        Ligne(s)
+                                    {% endif %}
+                                </th>
                                 <th scope="col">Valeur</th>
                                 <th scope="col">Détail</th>
                             </tr>
@@ -86,7 +92,10 @@
                                 <tr>
                                     <td><strong>{% if show_schema %}{{ r.schema }}{% endif %}</strong></td>
                                     <td><strong>{{ r.field }}</strong></td>
-                                    <td><strong>{{ r.lines }}</strong></td>
+                                    <td>
+                                        <strong>{{ r.lines }}</strong>
+                                        {% if r.id %}<span class="fr-hint-text">id : {{ r.id }}</span>{% endif %}
+                                    </td>
                                     <td>{{ r.value or '' }}</td>
                                     <td>{{ r.message }}</td>
                                 </tr>

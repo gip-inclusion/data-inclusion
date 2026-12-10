@@ -1,44 +1,120 @@
 {% extends "base.html" %}
+{% macro size_check(error_id) -%}
+    on change
+    set maxFileSizeBytes to {{ max_file_size_bytes }}
+    add @hidden to #{{ error_id }}
+    repeat for file in my.files
+    if file.size > maxFileSizeBytes
+    remove @hidden from #{{ error_id }}
+    set my.value to ''
+    end
+    end
+{%- endmacro %}
+{% macro size_error(error_id) %}
+    <div class="fr-messages-group" aria-live="polite">
+        <p class="fr-message fr-message--error" id="{{ error_id }}" hidden>
+            Votre fichier doit être
+            inférieur à {{ max_file_size_bytes // 10**6 }} Mo.
+        </p>
+    </div>
+{% endmacro %}
 {% block content %}
     <main class="fr-container fr-my-12v">
-        <form class="fr-container fr-py-5v fr-my-10v di-upload-form"
-              hx-post="/valideur/fragments/analyze"
-              hx-encoding="multipart/form-data"
-              hx-target="#results"
-              hx-swap="innerHTML"
-              hx-trigger="change">
-            <div class="fr-upload-group">
-                <label class="fr-label" for="dataset">
-                    Sélectionner un fichier
-                    <span class="fr-hint-text">Formats acceptés : {{ supported_file_types|map(attribute='name')|map('lower')|join(', ') }} — Taille max. {{ max_file_size_bytes // 10**6 }} Mo</span>
-                </label>
-                <input class="fr-upload"
-                       type="file"
-                       id="dataset"
-                       name="dataset"
-                       accept="{{ supported_file_types|map(attribute='value')|join(',') }}"
-                       required
-                       _="
-          on change
-            set maxFileSizeBytes to {{ max_file_size_bytes }}
-
-            add @hidden to #upload-message-error
-
-            repeat for file in my.files
-              if file.size > maxFileSizeBytes
-                remove @hidden from #upload-message-error
-                set my.value to ''
-              end
-            end
-        ">
-                <div class="fr-messages-group" aria-live="polite">
-                    <p class="fr-message fr-message--error" id="upload-message-error" hidden>
-                        Votre fichier doit être
-                        inférieur à 5 Mo.
-                    </p>
-                </div>
+        <div class="fr-tabs fr-my-10v">
+            <ul class="fr-tabs__list"
+                role="tablist"
+                aria-label="Format des fichiers à analyser">
+                <li role="presentation">
+                    <button type="button"
+                            id="tab-xlsx"
+                            class="fr-tabs__tab"
+                            tabindex="0"
+                            role="tab"
+                            aria-selected="true"
+                            aria-controls="tab-xlsx-panel">Excel</button>
+                </li>
+                <li role="presentation">
+                    <button type="button"
+                            id="tab-json"
+                            class="fr-tabs__tab"
+                            tabindex="-1"
+                            role="tab"
+                            aria-selected="false"
+                            aria-controls="tab-json-panel">JSON</button>
+                </li>
+            </ul>
+            <div id="tab-xlsx-panel"
+                 class="fr-tabs__panel fr-tabs__panel--selected"
+                 role="tabpanel"
+                 aria-labelledby="tab-xlsx"
+                 tabindex="0">
+                <form hx-post="/valideur/fragments/analyze"
+                      hx-encoding="multipart/form-data"
+                      hx-target="#results"
+                      hx-swap="innerHTML"
+                      hx-trigger="change">
+                    <div class="fr-upload-group">
+                        <label class="fr-label" for="dataset">
+                            Sélectionner un fichier Excel
+                            <span class="fr-hint-text">Format accepté : {{ xlsx_file_type.name|lower }} — Taille max. {{ max_file_size_bytes // 10**6 }} Mo</span>
+                        </label>
+                        <input class="fr-upload"
+                               type="file"
+                               id="dataset"
+                               name="dataset"
+                               accept="{{ xlsx_file_type.value }}"
+                               required
+                               _="{{ size_check('upload-message-error') }}">
+                        {{ size_error("upload-message-error") }}
+                    </div>
+                </form>
             </div>
-        </form>
+            <div id="tab-json-panel"
+                 class="fr-tabs__panel"
+                 role="tabpanel"
+                 aria-labelledby="tab-json"
+                 tabindex="0">
+                <form hx-post="/valideur/fragments/analyze"
+                      hx-encoding="multipart/form-data"
+                      hx-target="#results"
+                      hx-swap="innerHTML"
+                      hx-trigger="submit">
+                    <div class="fr-grid-row fr-grid-row--gutters">
+                        <div class="fr-col-12 fr-col-md-6">
+                            <div class="fr-upload-group">
+                                <label class="fr-label" for="structures">
+                                    Sélectionner un fichier structures au format JSON
+                                    <span class="fr-hint-text">Format accepté : json — Taille max. {{ max_file_size_bytes // 10**6 }} Mo</span>
+                                </label>
+                                <input class="fr-upload"
+                                       type="file"
+                                       id="structures"
+                                       name="structures"
+                                       accept=".json,application/json"
+                                       _="{{ size_check('structures-message-error') }}">
+                                {{ size_error("structures-message-error") }}
+                            </div>
+                        </div>
+                        <div class="fr-col-12 fr-col-md-6">
+                            <div class="fr-upload-group">
+                                <label class="fr-label" for="services">
+                                    Sélectionner un fichier services au format JSON
+                                    <span class="fr-hint-text">Format accepté : json — Taille max. {{ max_file_size_bytes // 10**6 }} Mo</span>
+                                </label>
+                                <input class="fr-upload"
+                                       type="file"
+                                       id="services"
+                                       name="services"
+                                       accept=".json,application/json"
+                                       _="{{ size_check('services-message-error') }}">
+                                {{ size_error("services-message-error") }}
+                            </div>
+                        </div>
+                    </div>
+                    <button class="fr-btn fr-mt-6v" type="submit">Analyser</button>
+                </form>
+            </div>
+        </div>
         <output class="fr-py-10v" id="results"></output>
     </main>
 {% endblock %}
