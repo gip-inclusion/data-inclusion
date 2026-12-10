@@ -14,7 +14,7 @@ dependencies = [
     "alembic>=1.15.2",
     "certifi>=2026.11.20",
     "click>=8.1.8",
-    "cryptography>=44.0.2",
+    "cryptography>=51.0.1",
     "data-inclusion-schema==1.0.11",
     "defusedxml>=0.7.1",  # protects openpyxl against malicious xml
     "fastapi>=0.165.0",
