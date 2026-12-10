@@ -27,9 +27,6 @@ def settings(request, monkeypatch):
         "BASE_URL": "http://testserver",
         "ENV": "test",
     }
-    for key, value in settings_kwargs.items():
-        monkeypatch.setattr(config.settings, key, value)
-
     if mark := request.node.get_closest_marker("settings"):
         if len(mark.args) > 0:
             if not isinstance(mark.args[0], dict):
@@ -39,6 +36,9 @@ def settings(request, monkeypatch):
             settings_from_mark = mark.kwargs
 
         settings_kwargs |= settings_from_mark
+
+    for key, value in settings_kwargs.items():
+        monkeypatch.setattr(config.settings, key, value)
 
     yield config.settings
 
