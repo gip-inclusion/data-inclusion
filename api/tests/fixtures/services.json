@@ -7,5 +7,17 @@
     "description": "Accompagnement aux démarches administratives en ligne.",
     "date_maj": "2026-01-01",
     "thematiques": "numerique--realiser-des-demarches-administratives"
+  },
+  {
+    "source": "mon-territoire",
+    "id": "service-2",
+    "structure_id": "structure-1",
+    "nom": "Garde d'enfants",
+    "description": "Accueil des enfants de moins de trois ans pendant les démarches d'insertion des parents.",
+    "date_maj": "2020-01-01",
+    "thematiques": ["famille--garde-denfants"],
+    "frais": "gratuit",
+    "modes_mobilisation": ["telephoner"],
+    "telephone": "0102030405"
   }
 ]

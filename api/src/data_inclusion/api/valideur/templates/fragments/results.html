@@ -1,6 +1,22 @@
 {% set links = namespace() %}
 {% set links.documentation = "https://gip-inclusion.notion.site/Tutoriel-pour-publier-sur-data-gouv-fr-3175f321b60480a182bad82cbc1b9f7c" %}
 {% set links.schema = "https://gip-inclusion.github.io/data-inclusion-schema/latest/" %}
+{# the records of a row: a few are listed, more are counted and listed on demand #}
+{% macro records_cell(row) %}
+    {% if row.records|length <= 3 %}
+        <ul class="fr-raw-list">
+            {% for record in row.records %}<li><strong>{{ record }}</strong></li>{% endfor %}
+        </ul>
+    {% else %}
+        <strong>{{ row.records|length }} {{ row.schema|lower }}s</strong>
+        <details>
+            <summary class="fr-hint-text">Voir le détail</summary>
+            <ul class="fr-raw-list di-records">
+                {% for record in row.records %}<li>{{ record }}</li>{% endfor %}
+            </ul>
+        </details>
+    {% endif %}
+{% endmacro %}
 {% if errors_records %}
     <div class="fr-alert fr-alert--error fr-mb-3w">
         <p>
@@ -9,7 +25,18 @@
     </div>
 {% else %}
     <div class="fr-alert fr-alert--success fr-mb-3w">
-        <p>Vos données sont conformes au schéma data·inclusion !</p>
+        <h2 class="fr-alert__title">Vos données sont conformes au schéma data·inclusion !</h2>
+        <p>
+            Prochaine étape : publiez-les sur data.gouv.fr pour qu'elles soient intégrées au commun numérique
+            data·inclusion.
+            Notre guide pas à pas vous accompagne jusqu'à la publication.
+            <a href="{{ links.documentation }}" target="_blank">Consulter notre documentation</a>
+        </p>
+        {% if quality.rows %}
+            <p>
+                Nous avons aussi identifié des <a href="#ameliorations">améliorations possibles</a> pour rendre vos données plus visibles dans les outils qui les réutilisent.
+            </p>
+        {% endif %}
     </div>
 {% endif %}
 <section class="fr-mb-4w">
@@ -21,13 +48,15 @@
                 <span class="fr-hint-text">{{ summary_dict.structures.invalid }} à corriger</span>
             {% endif %}
         </div>
-        <div class="fr-col-auto">
+        <div class="fr-col-3">
             {% if summary_dict.structures.errors == 0 %}
                 <span class="fr-text--mention-grey">Aucune erreur</span>
             {% else %}
                 <span class="fr-badge fr-badge--error">{{ summary_dict.structures.errors }} erreur(s)</span>
             {% endif %}
         </div>
+        {# the quality score is only defined for services #}
+        <div class="fr-col-3"></div>
     </div>
     <div class="fr-grid-row fr-grid-row--middle fr-py-1w">
         <div class="fr-col">
@@ -36,26 +65,24 @@
                 <span class="fr-hint-text">{{ summary_dict.services.invalid }} à corriger</span>
             {% endif %}
         </div>
-        <div class="fr-col-auto">
+        <div class="fr-col-3">
             {% if summary_dict.services.errors == 0 %}
                 <span class="fr-text--mention-grey">Aucune erreur</span>
             {% else %}
                 <span class="fr-badge fr-badge--error">{{ summary_dict.services.errors }} erreur(s)</span>
             {% endif %}
         </div>
+        <div class="fr-col-3">
+            {% if quality.count %}
+                <span class="fr-badge fr-badge--info fr-badge--no-icon"
+                      title="Score de qualité moyen, de 0 à 1, calculé sur {{ quality.count }} service(s) sans erreur">
+                    Score de qualité : {{ ("%.2f"|format(quality.average))|replace(".", ",") }}
+                </span>
+            {% endif %}
+        </div>
     </div>
 </section>
-{% if not errors_records %}
-    <section>
-        <h2 class="fr-h4">Prochaine étape : publier vos données</h2>
-        <p>
-            Vous pouvez maintenant publier votre fichier sur data.gouv.fr pour qu'il soit intégré au commun numérique
-            data·inclusion.
-            Notre guide pas à pas vous accompagne jusqu'à la publication.
-        </p>
-        <p><a href="{{ links.documentation }}" target="_blank">Consulter notre documentation</a></p>
-    </section>
-{% else %}
+{% if errors_records %}
     <section>
         <h2 class="fr-h4">Erreurs à corriger</h2>
         <p class="fr-hint-text">
@@ -97,7 +124,7 @@
                                         {% if r.id %}<span class="fr-hint-text">id : {{ r.id }}</span>{% endif %}
                                     </td>
                                     <td>{{ r.value or '' }}</td>
-                                    <td>{{ r.message }}</td>
+                                    <td>{{ r.message|backticks_to_strong }}</td>
                                 </tr>
                                 {% if show_schema %}
                                     {% set ns.prev_schema = r.schema %}
@@ -109,5 +136,47 @@
             </div>
         </div>
     </div>
+    </section>
+{% endif %}
+{% if quality.rows %}
+    <section class="fr-mt-4w" id="ameliorations">
+        <h2 class="fr-h4">Améliorations possibles</h2>
+        <p class="fr-hint-text">
+            Ces points ne bloquent pas la publication, mais les corriger améliore la qualité de vos données et leur visibilité dans les outils qui les réutilisent.
+        </p>
+        <div class="fr-table fr-table--multiline">
+            <div class="fr-table__wrapper">
+                <div class="fr-table__container">
+                    <div class="fr-table__content">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="fr-col--xs" scope="col">Typologie</th>
+                                    <th class="fr-col--xs" scope="col">Champ</th>
+                                    <th class="fr-col--xs" scope="col">Identifiant(s)</th>
+                                    <th scope="col">Détail</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% set ns = namespace(prev_schema=None) %}
+                                {% for r in quality.rows %}
+                                    <tr>
+                                        <td>
+                                            <strong>
+                                                {% if r.schema != ns.prev_schema %}{{ r.schema }}{% endif %}
+                                            </strong>
+                                        </td>
+                                        {% set ns.prev_schema = r.schema %}
+                                        <td><strong>{{ r.field }}</strong></td>
+                                        <td>{{ records_cell(r) }}</td>
+                                        <td>{{ r.message|backticks_to_strong }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </section>
 {% endif %}

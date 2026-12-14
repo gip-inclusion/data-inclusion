@@ -6,13 +6,18 @@ import fastapi
 from fastapi import templating
 
 from data_inclusion.api.core import db
-from data_inclusion.api.valideur import readers, services as valideur_services
+from data_inclusion.api.valideur import (
+    readers,
+    services as valideur_services,
+    utils,
+)
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 app = fastapi.FastAPI()
 
 templates = templating.Jinja2Templates(directory=TEMPLATES_DIR)
+templates.env.filters["backticks_to_strong"] = utils.backticks_to_strong
 
 MAX_FILE_SIZE_BYTES = readers.MAX_FILE_SIZE_BYTES
 
@@ -71,8 +76,15 @@ def results(
         raise fastapi.HTTPException(status_code=503)
     with analyze_lock:
         data = readers.read_dataset(**uploads)
-        errors = valideur_services.validate_dataset(dataset=data, db_session=db_session)
-        report = valideur_services.build_report(dataset=data, errors=errors)
+        analysis = valideur_services.analyze_dataset(
+            dataset=data, db_session=db_session
+        )
+        report = valideur_services.build_report(dataset=data, errors=analysis.errors)
+        quality = valideur_services.build_quality_report(
+            scores=analysis.scores,
+            suggestions=analysis.suggestions,
+            locus=data.locus,
+        )
 
     return templates.TemplateResponse(
         request=request,
@@ -82,6 +94,7 @@ def results(
             "locus": data.locus,
             "summary_dict": report.summary,
             "errors_records": report.rows,
+            "quality": quality,
         },
     )
 

@@ -1,3 +1,4 @@
+import datetime
 import io
 import json
 import zipfile
@@ -41,6 +42,23 @@ def has_error(
 )
 def test_display_ranges(items, expected):
     assert utils.display_ranges(items) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Champ requis", "Champ requis"),
+        (
+            "Déplacer le numéro dans le champ `telephone`.",
+            "Déplacer le numéro dans le champ <strong>telephone</strong>.",
+        ),
+        ("`a` et `b`", "<strong>a</strong> et <strong>b</strong>"),
+        # the text is escaped, an unpaired backtick is left as is
+        ("<b> & `x", "&lt;b&gt; &amp; `x"),
+    ],
+)
+def test_backticks_to_strong(text, expected):
+    assert str(utils.backticks_to_strong(text)) == expected
 
 
 @pytest.mark.parametrize(
@@ -99,11 +117,6 @@ def test_tr(msg, expected):
 @pytest.mark.parametrize(
     ("model", "data", "expected_message"),
     [
-        (
-            schemas.ValideurInputStructure,
-            {"nom": "Centre social Le Tournesol."},
-            "Le nom de la structure ne doit pas se terminer par un point.",
-        ),
         (
             schemas.ValideurInputStructure,
             {"code_insee": "00000"},
@@ -577,3 +590,138 @@ def test_build_report_id_hint():
         ("3", "c"),
         ("4", ""),
     ]
+
+
+def _service(**kwargs) -> dict:
+    return {
+        "id": "s1",
+        "structure_id": "foo",
+        "nom": "Aide aux démarches",
+        "description": "a" * 250,
+        "date_maj": datetime.date.today().isoformat(),
+        **kwargs,
+    }
+
+
+def _structure(**kwargs) -> dict:
+    return {
+        "id": "foo",
+        "nom": "Centre social Le Tournesol",
+        "date_maj": datetime.date.today().isoformat(),
+        **kwargs,
+    }
+
+
+def test_analyze_dataset_scores_valid_services_only():
+    analysis = services.analyze_dataset(
+        dataset=_json_dataset(
+            structures=[_structure()],
+            services=[
+                _service(thematiques=["famille--garde-denfants"], frais="gratuit"),
+                _service(nom=None),
+                # valid, but the score is undefined for it
+                _service(frais="payant", frais_precisions=""),
+            ],
+        ),
+        db_session=None,
+    )
+
+    assert has_error(errors_details=analysis.errors, fieldname="nom")
+    assert analysis.scores == [0.57]
+
+
+def test_analyze_dataset_suggestions():
+    analysis = services.analyze_dataset(
+        dataset=_json_dataset(
+            structures=[_structure(nom="Centre social Le Tournesol.")],
+            services=[
+                _service(id="s1", publics=["tous-publics"], frais="gratuit"),
+                # invalid records get errors, not suggestions
+                _service(id="s2", nom=None),
+            ],
+        ),
+        db_session=None,
+    )
+
+    # a name ending with a dot is not an error
+    assert [e["line"] for e in analysis.errors] == [2]
+    assert {
+        "schema": "Structure",
+        "rule": "011",
+        "field": "nom",
+        "line": 1,
+        "message": "Retirer le point à la fin du nom.",
+        "id": "foo",
+    } in analysis.suggestions
+    service_suggestions = [s for s in analysis.suggestions if s["schema"] == "Service"]
+    assert {s["line"] for s in service_suggestions} == {1}
+    assert {s["field"] for s in service_suggestions} >= {
+        "thematiques",
+        # a rule on several fields lists them all
+        "modes_mobilisation, mobilisable_par",
+    }
+    assert "publics" not in {s["field"] for s in service_suggestions}
+
+
+def _suggestion(
+    schema: str, rule: str, line: int, id: str | None = None
+) -> services.Suggestion:
+    suggestion: services.Suggestion = {
+        "schema": schema,
+        "rule": rule,
+        "field": f"field-{rule}",
+        "line": line,
+        "message": f"message-{rule}",
+    }
+    if id is not None:
+        suggestion["id"] = id
+    return suggestion
+
+
+def test_build_quality_report():
+    quality = services.build_quality_report(
+        scores=[0.0, 0.2, 0.39, 0.8, 1.0],
+        suggestions=[
+            _suggestion("Service", "007", 5, "bar"),
+            _suggestion("Service", "003", 1, "s1"),
+            _suggestion("Service", "003", 2, "s2"),
+            # valid records have an id; the position is only a safety net
+            _suggestion("Service", "003", 3),
+            _suggestion("Structure", "011", 4, "foo"),
+        ],
+        locus=readers.Locus.LINE,
+    )
+
+    assert quality.count == 5
+    assert quality.average == 0.48
+    # structures first, then the rules unmet by the most records
+    assert quality.rows == [
+        {
+            "schema": "Structure",
+            "field": "field-011",
+            "records": ["foo"],
+            "message": "message-011",
+        },
+        {
+            "schema": "Service",
+            "field": "field-003",
+            "records": ["s1", "s2", "ligne 3"],
+            "message": "message-003",
+        },
+        {
+            "schema": "Service",
+            "field": "field-007",
+            "records": ["bar"],
+            "message": "message-007",
+        },
+    ]
+
+
+def test_build_quality_report_empty():
+    quality = services.build_quality_report(
+        scores=[], suggestions=[], locus=readers.Locus.ELEMENT
+    )
+
+    assert quality.count == 0
+    assert quality.average is None
+    assert quality.rows == []

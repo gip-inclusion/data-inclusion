@@ -8,7 +8,11 @@
               content="Vérifiez la conformité de vos fichiers de structures et de services au schéma data·inclusion avant de les publier.">
         <link rel="stylesheet"
               href="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr.min.css">
-        <style>[hidden] { display: none !important; }</style>
+        <style>
+            [hidden] { display: none !important; }
+            /* long lists of records scroll instead of stretching the table */
+            .di-records { max-height: 12rem; overflow-y: auto; }
+        </style>
         <script type="module"
                 src="https://cdn.jsdelivr.net/npm/@gouvfr/dsfr@1.14/dist/dsfr/dsfr.module.min.js"></script>
         <script nomodule

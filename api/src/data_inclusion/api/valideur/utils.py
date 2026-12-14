@@ -1,7 +1,9 @@
 import difflib
 import enum
+import re
 from itertools import groupby
 
+import markupsafe
 import pydantic_core
 
 
@@ -18,6 +20,13 @@ def display_ranges(items: list[int]) -> str:
             return f"{r[0]}-{r[-1]}"
 
     return ", ".join(format_range(r) for r in ranges)
+
+
+def backticks_to_strong(text: str) -> markupsafe.Markup:
+    """Render `quoted` parts of a message, such as field names, in bold."""
+
+    escaped = str(markupsafe.escape(text))
+    return markupsafe.Markup(re.sub(r"`([^`]+)`", r"<strong>\1</strong>", escaped))
 
 
 def enum_error_message_with_suggestion(

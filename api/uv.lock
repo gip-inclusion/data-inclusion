@@ -625,7 +625,7 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.11.20" },
     { name = "click", specifier = ">=8.1.8" },
     { name = "cryptography", specifier = ">=51.0.1" },
-    { name = "data-inclusion-schema", specifier = "==1.0.11" },
+    { name = "data-inclusion-schema", specifier = "==1.0.13" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "furl", specifier = ">=2.1.4" },
@@ -679,15 +679,15 @@ test = [
 
 [[package]]
 name = "data-inclusion-schema"
-version = "1.0.11"
+version = "1.0.13"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pendulum" },
     { name = "pydantic", extra = ["email"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1a/9a/5e4c7da94bf5494badefbfb0451e9e1dfac60bb6b0b2683d0a0ee9aa5321/data_inclusion_schema-1.0.11.tar.gz", hash = "sha256:50efbc5e99591b2de8ce7b63d3b5ce5c28b86d4e8e8caf81f28dfa6baae409d9", size = 22739, upload-time = "2026-11-10T10:11:30.062Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/45/5923da547d07504afa379b3b5b0ec4908dabfdac315ba1d2ef6ffd486017/data_inclusion_schema-1.0.13.tar.gz", hash = "sha256:50b0cb63a18271969a2b1ca0d61f1b9749baa41197c90f3f5c201632218d61a3", size = 24615, upload-time = "2026-12-14T08:23:38.348Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/68/afd2e2296f3c901fdaa7910af6c5cab46d08eed57f6bc14c4bd4464b5aa9/data_inclusion_schema-1.0.11-py3-none-any.whl", hash = "sha256:d66478c130f77181082d993bee8441368f21665fd4595c882860ef650edbcbf6", size = 27663, upload-time = "2026-11-10T10:11:29.17Z" },
+    { url = "https://files.pythonhosted.org/packages/27/92/4e7b5fa04f6537f1f41ff9467f2cd6e6d150ae1629ae1ee98321ead8f4e3/data_inclusion_schema-1.0.13-py3-none-any.whl", hash = "sha256:ca9e5d09900f39e85418cccd1086b414198255a2df7f20dcc93d7407639dfb17", size = 29983, upload-time = "2026-12-14T08:23:37.561Z" },
 ]
 
 [[package]]

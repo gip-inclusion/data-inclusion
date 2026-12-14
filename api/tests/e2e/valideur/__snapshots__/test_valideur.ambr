@@ -12,7 +12,7 @@
       - paragraph: Nous avons identifié plusieurs erreurs. Vous trouverez ci-dessous un récapitulatif des actions à effectuer.
       - heading "Résultat de l'analyse" [level=2]
       - strong: 1 structure(s) analysée(s)
-      - text: 1 à corriger 5 erreur(s)
+      - text: 1 à corriger 4 erreur(s)
       - strong: 2 service(s) analysé(s)
       - text: 2 à corriger 8 erreur(s)
       - heading "Erreurs à corriger" [level=2]
@@ -60,16 +60,6 @@
               - text: "id : 005d3060-c322-4ec5-bd70-a60f054d3b81"
             - cell
             - cell "Champ requis"
-          - 'row "nom 4 id : 005d3060-c322-4ec5-bd70-a60f054d3b81 AGENCE ACTION LOGEMENT. Le nom de la structure ne doit pas se terminer par un point."':
-            - cell:
-              - strong
-            - cell "nom":
-              - strong: nom
-            - 'cell "4 id : 005d3060-c322-4ec5-bd70-a60f054d3b81"':
-              - strong: "4"
-              - text: "id : 005d3060-c322-4ec5-bd70-a60f054d3b81"
-            - cell "AGENCE ACTION LOGEMENT."
-            - cell "Le nom de la structure ne doit pas se terminer par un point."
           - 'row "site_web 4 id : 005d3060-c322-4ec5-bd70-a60f054d3b81 pas une url ! La valeur doit être une URL valide"':
             - cell:
               - strong
@@ -135,6 +125,9 @@
     - tablist "Format des fichiers à analyser":
       - tab "Excel"
       - tab "JSON" [selected]
+    - tabpanel "Excel":
+      - text: "Sélectionner un fichier Excel Format accepté : xlsx — Taille max. 5 Mo"
+      - 'button "Sélectionner un fichier Excel Format accepté : xlsx — Taille max. 5 Mo"'
     - tabpanel "JSON":
       - text: "Sélectionner un fichier structures au format JSON Format accepté : json — Taille max. 5 Mo"
       - 'button "Sélectionner un fichier structures au format JSON Format accepté : json — Taille max. 5 Mo"'
@@ -146,8 +139,8 @@
       - heading "Résultat de l'analyse" [level=2]
       - strong: 2 structure(s) analysée(s)
       - text: 2 à corriger 3 erreur(s)
-      - strong: 1 service(s) analysé(s)
-      - text: 1 à corriger 1 erreur(s)
+      - strong: 2 service(s) analysé(s)
+      - text: "1 à corriger 1 erreur(s) Score de qualité : 0,62"
       - heading "Erreurs à corriger" [level=2]
       - paragraph:
         - text: Corrigez les erreurs ci-dessous dans votre fichier source, puis chargez-le à nouveau. Les valeurs attendues sont définies dans le
@@ -203,5 +196,55 @@
               - text: "id : service-1"
             - cell "numerique--realiser-des-demarches-administratives"
             - cell "La valeur doit être un set valide"
+      - heading "Améliorations possibles" [level=2]
+      - paragraph: Ces points ne bloquent pas la publication, mais les corriger améliore la qualité de vos données et leur visibilité dans les outils qui les réutilisent.
+      - table:
+        - rowgroup:
+          - row "Typologie Champ Identifiant(s) Détail":
+            - columnheader "Typologie"
+            - columnheader "Champ"
+            - columnheader "Identifiant(s)"
+            - columnheader "Détail"
+        - rowgroup:
+          - row "Service modes_mobilisation, mobilisable_par service-2 Renseigner les modes de mobilisation et les personnes pouvant mobiliser le service.":
+            - cell "Service":
+              - strong: Service
+            - cell "modes_mobilisation, mobilisable_par":
+              - strong: modes_mobilisation, mobilisable_par
+            - cell "service-2":
+              - list:
+                - listitem:
+                  - strong: service-2
+            - cell "Renseigner les modes de mobilisation et les personnes pouvant mobiliser le service."
+          - row "publics service-2 Renseigner au moins un public.":
+            - cell:
+              - strong
+            - cell "publics":
+              - strong: publics
+            - cell "service-2":
+              - list:
+                - listitem:
+                  - strong: service-2
+            - cell "Renseigner au moins un public."
+          - 'row "date_maj service-2 Vérifier et mettre à jour le service : la dernière modification date de plus de 6 mois."':
+            - cell:
+              - strong
+            - cell "date_maj":
+              - strong: date_maj
+            - cell "service-2":
+              - list:
+                - listitem:
+                  - strong: service-2
+            - 'cell "Vérifier et mettre à jour le service : la dernière modification date de plus de 6 mois."'
+          - row "description service-2 Viser une description entre 200 et 2000 caractères.":
+            - cell:
+              - strong
+            - cell "description":
+              - strong: description
+            - cell "service-2":
+              - list:
+                - listitem:
+                  - strong: service-2
+            - cell "Viser une description entre 200 et 2000 caractères."
   '''
 # ---

@@ -255,3 +255,59 @@ def test_upload_while_another_analysis_runs(api_client, fixtures_dir: Path):
             "/valideur/fragments/analyze", files={"dataset": ("dataset.xlsx", content)}
         )
     assert response.status_code == 503
+
+
+def test_upload_shows_quality_scores(api_client):
+    service = {
+        "id": "s1",
+        "structure_id": "foo",
+        "nom": "Aide aux démarches",
+        "description": "a" * 250,
+        "date_maj": "2026-01-01",
+    }
+
+    response = api_client.post(
+        "/valideur/fragments/analyze",
+        files={"services": _json_file("s.json", [service, {"id": "s2"}])},
+    )
+
+    assert response.status_code == 200
+    text = _text(response)
+    assert "Score de qualité" in text
+    assert "calculé sur 1 service(s)" in text
+    assert "Améliorations possibles" in text
+    assert "Renseigner au moins un public." in text
+
+
+def test_upload_without_valid_service_hides_quality_scores(api_client):
+    response = api_client.post(
+        "/valideur/fragments/analyze",
+        files={"services": _json_file("s.json", [{"id": "s2"}])},
+    )
+
+    assert response.status_code == 200
+    assert "Score de qualité" not in response.text
+
+
+def test_upload_long_suggestion_lists_are_collapsed(api_client):
+    services = [
+        {
+            "id": f"service-{i}",
+            "structure_id": "foo",
+            "nom": "Aide aux démarches",
+            "description": "a" * 250,
+            "date_maj": "2026-01-01",
+        }
+        for i in range(4)
+    ]
+
+    response = api_client.post(
+        "/valideur/fragments/analyze",
+        files={"services": _json_file("s.json", services)},
+    )
+
+    assert response.status_code == 200
+    text = _text(response)
+    assert "4 services" in text
+    assert "Voir le détail" in text
+    assert "service-3" in text

@@ -126,7 +126,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Description de la structure.",
+              "description": "Description de la structure.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "L’association 3027 offre un accès gratuit aux arts, à la culture et au sport pour toutes et tous sans distinction et en priorité aux personnes en situation de précarité et d’isolement."
               ],
@@ -653,7 +653,7 @@
               "type": "string"
             },
             "description": {
-              "description": "Description du service.\n\nIdéalement entre 200 et 2000 caractères. Privilégier des phrases courtes et un langage simple.",
+              "description": "Description du service.\n\nIdéalement entre 200 et 2000 caractères. Privilégier des phrases courtes et un langage simple.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "Cet atelier-conseil vous permet d’identifier les compétences à développer pour atteindre vos objectifs d’évolution professionnelle et à découvrir les différentes modalités de formation.  Durée d’une journée et inscription via votre espace France Travail."
               ],
@@ -1223,7 +1223,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Description de la structure.",
+              "description": "Description de la structure.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "L’association 3027 offre un accès gratuit aux arts, à la culture et au sport pour toutes et tous sans distinction et en priorité aux personnes en situation de précarité et d’isolement."
               ],
@@ -1592,7 +1592,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Description de la structure.",
+              "description": "Description de la structure.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "L’association 3027 offre un accès gratuit aux arts, à la culture et au sport pour toutes et tous sans distinction et en priorité aux personnes en situation de précarité et d’isolement."
               ],
@@ -2298,7 +2298,7 @@
               "type": "string"
             },
             "description": {
-              "description": "Description du service.\n\nIdéalement entre 200 et 2000 caractères. Privilégier des phrases courtes et un langage simple.",
+              "description": "Description du service.\n\nIdéalement entre 200 et 2000 caractères. Privilégier des phrases courtes et un langage simple.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "Cet atelier-conseil vous permet d’identifier les compétences à développer pour atteindre vos objectifs d’évolution professionnelle et à découvrir les différentes modalités de formation.  Durée d’une journée et inscription via votre espace France Travail."
               ],
@@ -2930,7 +2930,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Description de la structure.",
+              "description": "Description de la structure.\n\nIdéalement ne contient ni numéro de téléphone, ni adresse e-mail : utiliser les champs `telephone` et `courriel`.",
               "examples": [
                 "L’association 3027 offre un accès gratuit aux arts, à la culture et au sport pour toutes et tous sans distinction et en priorité aux personnes en situation de précarité et d’isolement."
               ],
