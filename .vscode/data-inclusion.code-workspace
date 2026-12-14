@@ -32,9 +32,6 @@
 			"path": "../datawarehouse"
 		},
 		{
-			"path": "../deduplication"
-		},
-		{
 			"path": ".."
 		},
 	]

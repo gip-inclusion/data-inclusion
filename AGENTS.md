@@ -6,7 +6,6 @@
 - `./pipeline`: internal airflow/dbt pipeline
 - `./deployment`: terraform to deploy the pipeline
 - `./datawarehouse`: custom postgres image
-- `./deduplication`: notebooks for training dedup
 
 ## Stack
 

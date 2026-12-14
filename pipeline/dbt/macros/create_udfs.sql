@@ -13,7 +13,9 @@ CREATE SCHEMA IF NOT EXISTS processings;
 
 {{ udf__brevo_import_contacts() }}
 {{ udf__check_urls() }}
-{{ udf__deduplicate() }}
+-- the deduplication left postgres: this drops the function where it still exists.
+-- to remove once every database has run it.
+DROP FUNCTION IF EXISTS processings.deduplicate;
 {{ udf__geocode() }}
 {{ udf__format_phone_number() }}
 {{ udf__is_french_mobile_phone_number() }}

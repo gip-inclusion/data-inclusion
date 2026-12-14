@@ -308,16 +308,10 @@ data-inclusion-schema==1.0.9
     # via -r tasks/requirements.in
 databricks-sdk==0.133.0
     # via mlflow-skinny
-datetime-distance==0.1.3
-    # via dedupe-variable-datetime
 dedupe==3.0.3
-    # via
-    #   -r tasks/requirements.in
-    #   dedupe-variable-datetime
+    # via -r tasks/requirements.in
 dedupe-levenshtein-search==1.4.5
     # via dedupe
-dedupe-variable-datetime==2.0.0
-    # via -r tasks/requirements.in
 deprecated==3.0.1
     # via
     #   -c airflow/constraints.txt
@@ -425,10 +419,6 @@ fsspec==2026.9.0
     #   universal-pathlib
 furl==2.1.4
     # via -r tasks/requirements.in
-future==1.0.0
-    # via
-    #   -c airflow/constraints.txt
-    #   datetime-distance
 geoalchemy2==0.20.0
     # via -r tasks/requirements.in
 geopandas==1.1.4
@@ -935,7 +925,6 @@ python-dateutil==2.9.0.post0
     #   arrow
     #   botocore
     #   croniter
-    #   datetime-distance
     #   flask-appbuilder
     #   pandas
     #   pendulum

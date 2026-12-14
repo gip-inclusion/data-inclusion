@@ -2,7 +2,6 @@
 !/docker-entrypoint-initdb.d
 !/pg_hba.conf
 !/requirements.txt
-!/deduplicate-model.bin
 
 # Python
 **/*.py[cod]

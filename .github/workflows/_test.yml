@@ -37,8 +37,6 @@ jobs:
           fi
 
       - name: Test pipeline UDF functions
-        env:
-          DEDUPLICATE_MODEL_PATH: ${{ github.workspace }}/datawarehouse/deduplicate-model.bin
         run: |
           uv venv &&
           uv pip install -r ../datawarehouse/requirements.txt &&

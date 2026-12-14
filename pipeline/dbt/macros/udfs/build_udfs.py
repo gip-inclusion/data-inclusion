@@ -12,7 +12,7 @@ from pathlib import Path
 
 UDFS_DIR = Path(__file__).parent
 
-# e.g. `#INLINE deduplicate.py#`, path relative to the template
+# e.g. `#INLINE check_urls.py#`, path relative to the template
 MARKER = re.compile(r"#INLINE (?P<path>\S+)#")
 WARNING = "{# !!! THIS FILE IS AUTO-GENERATED. DO NOT EDIT MANUALLY. !!! #}"
 

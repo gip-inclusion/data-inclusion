@@ -1,14 +1,14 @@
 # Structure deduplication: target design
 
-Status: phases 1 to 4 of the migration (§11) are done: the pipeline deduplicates with this
-package and the retrained model. Phase 5 is to come: the old implementation (the function in
-Postgres, its model, the notebook) still exists, unused. The sections below describe the code.
-How to use the package is in `README.md`.
+Status: the migration (§11) is done: the pipeline deduplicates with this package and the
+retrained model, and the old implementation (the function in Postgres, its model, the notebook)
+is removed. The sections below describe the code. How to use the package is in `README.md`.
 
 ## 0. Why
 
-Today `deduplication/` is one notebook that trains a `dedupe` model by hand, and the pipeline runs
-that model in a `plpython3u` UDF inside Postgres. The problems span both sides:
+Before this work, `deduplication/` was one notebook that trained a `dedupe` model by hand, and
+the pipeline ran that model in a `plpython3u` UDF inside Postgres. The problems, as they were
+then, spanned both sides:
 
 - **Three copies of the preprocessing**: the notebook, `pipeline/dbt/macros/udfs/deduplicate/deduplicate.py`,
   and the generated `udf__deduplicate.sql`. They already differ (source exclusions, `""` → `None`).
@@ -41,7 +41,7 @@ Non-goals (now)
 
 ## 2. Location and layout
 
-Everything moves into the pipeline. The top-level `deduplication/` directory disappears.
+Everything is in the pipeline. The top-level `deduplication/` directory is gone.
 
 The pipeline side applies the pattern for moving Python steps out of Postgres, defined in
 `pipeline/spec.md` on branch `vmttn/refactor/geocode-out-of-postgres` and piloted on `geocode`.
@@ -76,7 +76,7 @@ pipeline/dags/data_inclusion/pipeline/dags/run_main_pipeline/deduplicate/
     selection.py      # choosing a threshold, diff against the committed model
     report.py         # summary and detail
     __main__.py       # argparse: sample / label / show / evaluate / train
-  README.md           # English, replaces deduplication/README.md
+  README.md           # how to use the package
   SPEC.md             # this document
   tests/              # all the tests of the package, and their fixtures
 ```
@@ -352,7 +352,6 @@ first trusted evaluation was ≥ 1000 pairs with ≥ 200 matches. There are 1,34
 - `params.json` says what is in the committed `matcher.bin`.
 - The `test_deduplicate.py` case of the function in Postgres (two identical "LE PONT" records) is kept as a regression
   test against the committed `model/`. It runs in CI with no external service.
-- Notebook outputs must be empty (checked in CI).
 
 ## 9. Alternatives to benchmark later
 
@@ -486,17 +485,30 @@ structures, and every `_cluster_id` changes.
 
 ### Phase 5: clean up
 
-10. Once the switch has run in prod, delete:
-    - `pipeline/dbt/macros/udfs/deduplicate/` and `udf__deduplicate()` in `create_udfs.sql`
-    - the function itself, by hand in each existing database
-      (`DROP FUNCTION IF EXISTS processings.deduplicate;`), since nothing drops it anymore
-    - the tables of the three analytics models, by hand in each existing database
-      (`DROP TABLE IF EXISTS public_intermediate.int__doublons_paires_structures_v1,
-      public_intermediate.int__doublons_nb_mono_source_v1,
-      public_intermediate.int__doublons_nb_cross_source_v1;`)
-    - the model and dedupe dependencies in `datawarehouse/` (after checking other UDFs' needs)
+10. Deleted:
+    - `pipeline/dbt/macros/udfs/deduplicate/` and `udf__deduplicate()` in `create_udfs.sql`.
+      In its place, `create_udfs` drops the function (`DROP FUNCTION IF EXISTS
+      processings.deduplicate;`): each database loses it at its next run of the pipeline.
+      That line can go once they all have.
+    - the model and the dependencies of the function in `datawarehouse/`: `dedupe`, `btrees`,
+      `dedupe-variable-datetime` and `unidecode`, which no other function uses
+    - `dedupe-variable-datetime` in the requirements of the tasks: the model no longer
+      compares dates
     - `DEDUPLICATE_MODEL_PATH` in CI
-    - top-level `deduplication/`; update `AGENTS.md`
+    - top-level `deduplication/`, with its 203 labels: none of them is about two structures
+      that still exist
+
+Left to do by hand, in each existing database: drop the tables of the three analytics models.
+
+```sql
+DROP TABLE IF EXISTS
+    public_intermediate.int__doublons_paires_structures_v1,
+    public_intermediate.int__doublons_nb_mono_source_v1,
+    public_intermediate.int__doublons_nb_cross_source_v1;
+```
+
+In production, the pipeline is released before the warehouse image: the other way round, the
+function would exist for a while without its libraries.
 
 ## 12. Open points
 
