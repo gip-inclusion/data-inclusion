@@ -14,13 +14,14 @@ from itertools import combinations
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     Cluster,
-    Fit,
-    Matcher,
+    DedupeMatcher,
     Pair,
     ScoredPair,
     to_pairs,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.preprocessing import (
+    Record,
+)
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
     labels as lbl,
 )
@@ -284,8 +285,8 @@ def run(
     *,
     records: dict[str, Record],
     labels: list[dict],
-    fit: Fit,
-    committed: Matcher,
+    fit: Callable[..., DedupeMatcher],
+    committed: DedupeMatcher,
     thresholds: tuple[float, ...] = DEFAULT_THRESHOLDS,
     n_folds: int = DEFAULT_FOLDS,
     seed: int = 0,

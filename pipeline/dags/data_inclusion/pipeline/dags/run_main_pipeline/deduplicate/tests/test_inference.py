@@ -1,11 +1,48 @@
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import bundle, records
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference.deduplicate import (  # noqa: E501
-    InvalidResultsError,
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+    bundle,
+    preprocessing,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import (
     deduplicate,
+    to_rows,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
+
+
+def test_to_rows():
+    rows = to_rows(
+        clusters=[
+            Cluster(members=("c", "a", "b"), scores=(0.7, 0.8, 0.9)),
+            Cluster(members=("z",), scores=(1.0,)),
+            Cluster(members=("y", "x"), scores=(0.6, 0.6)),
+        ]
+    )
+
+    assert rows == [
+        {"structure_id": "a", "cluster_id": "1", "score": 0.8},
+        {"structure_id": "b", "cluster_id": "1", "score": 0.9},
+        {"structure_id": "c", "cluster_id": "1", "score": 0.7},
+        {"structure_id": "x", "cluster_id": "2", "score": 0.6},
+        {"structure_id": "y", "cluster_id": "2", "score": 0.6},
+    ]
+
+
+def test_to_rows_does_not_depend_on_order():
+    cluster = Cluster(members=("b", "a"), scores=(0.9, 0.8))
+    other = Cluster(members=("d", "c"), scores=(0.7, 0.6))
+
+    assert to_rows(clusters=[cluster, other]) == to_rows(
+        clusters=[
+            Cluster(members=("c", "d"), scores=(0.6, 0.7)),
+            Cluster(members=("a", "b"), scores=(0.8, 0.9)),
+        ]
+    )
+
+
+def test_to_rows_without_clusters():
+    assert to_rows(clusters=[]) == []
 
 
 def test_deduplicate(fake_matcher_factory, structure_factory):
@@ -22,8 +59,8 @@ def test_deduplicate(fake_matcher_factory, structure_factory):
     )
 
     assert rows == [
-        {"structure_id": "a", "cluster_id": "a", "score": 0.8},
-        {"structure_id": "b", "cluster_id": "a", "score": 0.9},
+        {"structure_id": "a", "cluster_id": "1", "score": 0.8},
+        {"structure_id": "b", "cluster_id": "1", "score": 0.9},
     ]
 
 
@@ -40,7 +77,7 @@ def test_deduplicate_gives_prepared_records_to_the_matcher(
             structure_factory(id="too-long-id"),
         ],
         matcher=matcher,
-        exclusions=records.Exclusions(max_id_length=7),
+        exclusions=preprocessing.Exclusions(max_id_length=7),
     )
 
     assert sorted(matcher.received) == ["a", "b"]
@@ -129,42 +166,14 @@ def test_deduplicate_with_the_committed_model(telephones):
     assert rows == [
         {
             "structure_id": "dora-29259c03-03c6-4a7a-979a-29e97ce1e1a3",
-            "cluster_id": "dora-29259c03-03c6-4a7a-979a-29e97ce1e1a3",
+            "cluster_id": "1",
             "score": pytest.approx(0.99, abs=0.02),
         },
         {
             "structure_id": (
                 "emplois-de-linclusion-3b2c8e75-d0f0-425f-b224-b4987e7b2d4d"
             ),
-            "cluster_id": "dora-29259c03-03c6-4a7a-979a-29e97ce1e1a3",
+            "cluster_id": "1",
             "score": pytest.approx(0.99, abs=0.02),
         },
     ]
-
-
-@pytest.mark.parametrize(
-    ("clusters", "message"),
-    [
-        pytest.param(
-            [
-                Cluster(members=("a", "b"), scores=(0.9, 0.9)),
-                Cluster(members=("b", "c"), scores=(0.9, 0.9)),
-            ],
-            "1 structures are in several clusters",
-            id="a structure in two clusters",
-        ),
-        pytest.param(
-            [Cluster(members=("a", "b"), scores=(0.9, float("nan")))],
-            "1 rows have no score",
-            id="a missing score",
-        ),
-    ],
-)
-def test_deduplicate_refuses_invalid_results(
-    fake_matcher_factory, structure_factory, clusters, message
-):
-    with pytest.raises(InvalidResultsError, match=message):
-        deduplicate(
-            data=[structure_factory(id=id_) for id_ in ["a", "b", "c"]],
-            matcher=fake_matcher_factory(clusters=clusters),
-        )

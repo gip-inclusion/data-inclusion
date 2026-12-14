@@ -4,7 +4,7 @@ import textwrap
 from collections.abc import Callable
 from typing import Any, TextIO
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import preprocessing
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import labels
 
 ANSWERS = {"m": labels.MATCH, "d": labels.DISTINCT, "u": labels.UNSURE}
@@ -12,7 +12,7 @@ SKIP = "s"
 QUIT = "q"
 PROMPT = "(m)atch, (d)istinct, (u)nsure, (s)kip, (q)uit ? "
 
-FIELDS = [column for column in records.INPUT_COLUMNS if column != "id"]
+FIELDS = [column for column in preprocessing.INPUT_COLUMNS if column != "id"]
 WIDTH = 48
 NAME_WIDTH = max(len(field) for field in FIELDS)
 

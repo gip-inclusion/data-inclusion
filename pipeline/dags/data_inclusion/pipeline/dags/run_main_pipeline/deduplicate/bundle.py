@@ -3,7 +3,7 @@
 - `matcher.bin`: the state of the fitted matcher.
 - `params.json`: what the model is made of and was fitted with. It is written
   when a model is saved, as a record: fitting never reads it. Loading reads
-  the algorithm, the threshold and the exclusions from it.
+  the threshold and the exclusions from it.
 - `metadata.json`: where the model comes from.
 
 This is the only module that knows where and how a model is stored.
@@ -16,12 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import algorithms
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
-    Matcher,
+    DedupeMatcher,
     MissingThresholdError,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.preprocessing import (
     Exclusions,
 )
 
@@ -41,7 +40,7 @@ class IncompatibleBundleError(Exception):
 
 @dataclass(frozen=True)
 class Bundle:
-    matcher: Matcher
+    matcher: DedupeMatcher
     # the structures the model was fitted without, to leave out as well when
     # looking for duplicates
     exclusions: Exclusions
@@ -78,7 +77,7 @@ def check_versions(
             )
 
 
-def to_params(*, matcher: Matcher, exclusions: Exclusions) -> dict[str, Any]:
+def to_params(*, matcher: DedupeMatcher, exclusions: Exclusions) -> dict[str, Any]:
     """The content of `params.json` for a model."""
     return {
         **matcher.params,
@@ -91,7 +90,7 @@ def to_params(*, matcher: Matcher, exclusions: Exclusions) -> dict[str, Any]:
 
 def save(
     *,
-    matcher: Matcher,
+    matcher: DedupeMatcher,
     exclusions: Exclusions,
     metadata: dict[str, Any],
     path: Path = MODEL_PATH,
@@ -123,10 +122,7 @@ def load(*, path: Path = MODEL_PATH) -> Bundle:
         installed=installed_versions(),
     )
 
-    matcher = algorithms.matcher_class(algorithm=params["algorithm"]).load(
-        path=path / "matcher.bin",
-        params=params,
-    )
+    matcher = DedupeMatcher.load(path=path / "matcher.bin", params=params)
     exclusions = Exclusions(
         max_id_length=params["exclusions"]["max_id_length"],
         sources=tuple(params["exclusions"]["sources"]),

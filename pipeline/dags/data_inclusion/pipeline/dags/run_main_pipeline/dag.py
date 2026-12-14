@@ -5,6 +5,9 @@ from airflow.task.trigger_rule import TriggerRule
 
 from data_inclusion.pipeline.common import dags, dbt, s3
 from data_inclusion.pipeline.dags.rename_services import tasks
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
+    tasks as deduplicate_tasks,
+)
 
 
 @task.python
@@ -133,20 +136,38 @@ def run_main_pipeline():
             ]
         )
 
-    dbt_build_finals = dbt.dbt_task.override(
-        task_id="dbt_build_finals",
-        trigger_rule=TriggerRule.ALL_DONE,
-    )(
-        command="build",
-        select="intermediate.v1.004_finals",
-    )
+    @task_group()
+    def build_finals_models():
+        structures = dbt.dbt_task.override(task_id="int__structures_v1")(
+            command="build",
+            select="int__structures_v1",
+        )
+        services = dbt.dbt_task.override(task_id="int__services_v1")(
+            command="build",
+            select="int__services_v1",
+        )
+        doublons = dbt.dbt_task.override(task_id="int__doublons_structures_v1")(
+            command="build",
+            select="int__doublons_structures_v1",
+        )
+        criteres_qualite = dbt.dbt_task.override(task_id="int__criteres_qualite_v1")(
+            command="build",
+            select="int__criteres_qualite_v1",
+        )
+        erreurs_validation = dbt.dbt_task.override(
+            task_id="int__erreurs_validation_v1"
+        )(
+            command="build",
+            select="int__erreurs_validation_v1",
+        )
 
-    dbt_build_deduplicate = dbt.dbt_task.override(
-        task_id="dbt_build_deduplicate",
-    )(
-        command="build",
-        select="intermediate.v1.005_deduplicate",
-    )
+        chain(
+            structures,
+            deduplicate_tasks.int__resultats_deduplication_v1(),
+            doublons,
+        )
+        chain(services, criteres_qualite)
+        chain([structures, services], erreurs_validation)
 
     dbt_build_marts = dbt.dbt_task.override(task_id="dbt_build_marts")(
         command="build", select="marts.v1"
@@ -158,8 +179,7 @@ def run_main_pipeline():
         build_staging_and_mappings_models(),
         dbt_build_unions,
         build_enrichments_models(),
-        dbt_build_finals,
-        dbt_build_deduplicate,
+        build_finals_models(),
         dbt_build_marts,
         export_dataset(to_s3_path=str(s3.get_key(stage="marts"))),
     )

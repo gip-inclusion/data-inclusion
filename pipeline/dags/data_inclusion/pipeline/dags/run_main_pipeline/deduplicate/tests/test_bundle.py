@@ -5,18 +5,15 @@ import shutil
 import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
-    algorithms,
     bundle,
-    records,
-)
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe.matcher import (  # noqa: E501
-    DedupeMatcher,
-)
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.conftest import (
-    ScoringMatcher,
+    preprocessing,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
+    DedupeMatcher,
     MissingThresholdError,
+)
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.tests.conftest import (
+    ScoringMatcher,
 )
 
 INSTALLED = {"dedupe": "3.0.3", "scikit-learn": "1.9.1"}
@@ -49,7 +46,7 @@ def test_load_committed_model():
 
     assert isinstance(model.matcher, DedupeMatcher)
     assert model.matcher.threshold == model.params["threshold"]
-    assert model.exclusions == records.Exclusions(max_id_length=256, sources=())
+    assert model.exclusions == preprocessing.Exclusions(max_id_length=256, sources=())
 
 
 def test_committed_params_describe_the_committed_model():
@@ -61,17 +58,6 @@ def test_committed_params_describe_the_committed_model():
         matcher=model.matcher,
         exclusions=model.exclusions,
     )
-
-
-def test_load_unknown_algorithm(tmp_path):
-    path = tmp_path / "model"
-    shutil.copytree(bundle.MODEL_PATH, path)
-    params = json.loads((path / "params.json").read_text())
-    params["algorithm"] = "guesswork"
-    (path / "params.json").write_text(json.dumps(params))
-
-    with pytest.raises(algorithms.UnknownAlgorithmError):
-        bundle.load(path=path)
 
 
 def test_load_incompatible_model(tmp_path):
@@ -103,7 +89,7 @@ def test_save_refuses_a_matcher_without_threshold(tmp_path):
     with pytest.raises(MissingThresholdError):
         bundle.save(
             matcher=ScoringMatcher(scores={}),
-            exclusions=records.Exclusions(),
+            exclusions=preprocessing.Exclusions(),
             metadata={},
             path=tmp_path / "model",
         )

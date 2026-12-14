@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: python_models
+    schema: public_intermediate
+    tables:
+      - name: int__resultats_deduplication_v1
+        description: |
+          Structures that have at least one duplicate, with their cluster.
+          Written by the `int__resultats_deduplication_v1` airflow task and replaced on every run.
+          Read by `int__doublons_structures_v1`, built right after the task.
+          It has no data tests: `int__doublons_structures_v1` tests what it reads.
+        columns:
+          - name: structure_id
+          - name: cluster_id
+            description: |
+              A number that tells the clusters of one run apart.
+              The same cluster can get another number on the next run.
+          - name: score

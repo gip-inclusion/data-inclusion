@@ -3,19 +3,10 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).parent
+PACKAGE = Path(__file__).parent.parent
 
-# what runs in the pipeline: the shared modules, the matchers and the inference
-IN_PIPELINE = sorted(
-    path
-    for path in [
-        *PACKAGE.glob("*.py"),
-        *PACKAGE.glob("algorithms/*.py"),
-        *PACKAGE.glob("algorithms/*/matcher.py"),
-        *PACKAGE.glob("inference/*.py"),
-    ]
-    if not path.name.startswith("test_") and path.name != "conftest.py"
-)
+# what runs in the pipeline: every module of the top level but the fitting
+IN_PIPELINE = sorted(path for path in PACKAGE.glob("*.py") if path.name != "fitting.py")
 
 
 def imported_modules(path: Path) -> list[str]:

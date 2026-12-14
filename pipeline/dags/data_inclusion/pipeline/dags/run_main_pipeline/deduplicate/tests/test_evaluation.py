@@ -2,10 +2,10 @@ from collections import Counter
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.conftest import (
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.tests.conftest import (
     ScoringMatcher,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import Cluster
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
     evaluation,
     labels,

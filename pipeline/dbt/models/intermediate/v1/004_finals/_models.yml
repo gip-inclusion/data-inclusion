@@ -3,6 +3,51 @@ version: 2
 models:
   - name: int__structures_v1
 
+  - name: int__doublons_structures_v1
+    description: |
+      Holds the clusters of duplicates for every structure.
+      A given structure can only be part of a maximum of one cluster of duplicates.
+      Read from the results of the `int__resultats_deduplication_v1` airflow task, which runs
+      between the build of `int__structures_v1` and the build of this model.
+    columns:
+      - name: cluster_id
+        description: |
+          A number that tells the clusters of one run apart.
+          The same cluster can get another number on the next run.
+        data_tests:
+          - not_null
+      - name: structure_id
+        data_tests:
+          - not_null
+          - dbt_utils.not_empty_string
+          - unique
+          - relationships:
+              arguments:
+                to: ref('int__structures_v1')
+                field: id
+      - name: score
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: size
+        description: The size of the cluster. Added for convenience.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 2
+          - dbt_utils.accepted_range:
+              config:
+                severity: warn
+              arguments:
+                max_value: 30
+          - dbt_utils.accepted_range:
+              arguments:
+                max_value: 50
+
   - name: int__services_v1
 
   - name: int__erreurs_validation_v1

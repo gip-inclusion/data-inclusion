@@ -11,10 +11,10 @@ import dedupe.variables
 from dedupe import predicates
 from dedupe.predicates import CompoundPredicate, SimplePredicate
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe import (  # noqa: E501
-    matcher,
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import matcher
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.preprocessing import (
+    Record,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
 
 MATCH = "match"
 DISTINCT = "distinct"

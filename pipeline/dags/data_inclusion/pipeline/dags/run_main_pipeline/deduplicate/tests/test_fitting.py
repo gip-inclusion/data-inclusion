@@ -3,12 +3,9 @@ import random
 import pytest
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
-    algorithms,
     bundle,
-    records,
-)
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.algorithms.dedupe import (  # noqa: E501
     fitting,
+    preprocessing,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     MissingThresholdError,
@@ -96,12 +93,10 @@ def training_labels():
 
 
 def test_fit_save_load_predict(structures, training_labels, tmp_path):
-    prepared = records.prepare(structures=structures)
-    exclusions = records.Exclusions(max_id_length=100, sources=("odspep",))
-    fit = algorithms.fit_function(algorithm="dedupe")
-    assert fit is fitting.fit
+    prepared = preprocessing.prepare(structures=structures)
+    exclusions = preprocessing.Exclusions(max_id_length=100, sources=("odspep",))
 
-    matcher = fit(
+    matcher = fitting.fit(
         records=prepared,
         labels=training_labels,
         threshold=0.5,
@@ -141,7 +136,7 @@ def test_fit_save_load_predict(structures, training_labels, tmp_path):
 
 
 def test_fit_is_reproducible(structures, training_labels):
-    prepared = records.prepare(structures=structures)
+    prepared = preprocessing.prepare(structures=structures)
 
     first, second = (
         fitting.fit(records=prepared, labels=training_labels, threshold=0.5)
@@ -154,7 +149,7 @@ def test_fit_is_reproducible(structures, training_labels):
 
 def test_fitted_blocking_rules(structures, training_labels):
     matcher = fitting.fit(
-        records=records.prepare(structures=structures),
+        records=preprocessing.prepare(structures=structures),
         labels=training_labels,
     )
 
@@ -171,7 +166,7 @@ def test_fitted_blocking_rules(structures, training_labels):
 
 def test_fitted_variables(structures, training_labels):
     matcher = fitting.fit(
-        records=records.prepare(structures=structures),
+        records=preprocessing.prepare(structures=structures),
         labels=training_labels,
     )
 
@@ -223,7 +218,7 @@ def test_fitted_variables(structures, training_labels):
 
 def test_cluster_pairs_without_threshold(structures, training_labels):
     matcher = fitting.fit(
-        records=records.prepare(structures=structures),
+        records=preprocessing.prepare(structures=structures),
         labels=training_labels,
     )
 
@@ -233,7 +228,7 @@ def test_cluster_pairs_without_threshold(structures, training_labels):
 
 def test_cluster_pairs_keeps_long_ids(structures, training_labels):
     matcher = fitting.fit(
-        records=records.prepare(structures=structures),
+        records=preprocessing.prepare(structures=structures),
         labels=training_labels,
         threshold=0.5,
     )

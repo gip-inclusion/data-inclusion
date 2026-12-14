@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
-    algorithms,
     bundle,
-    records,
+    fitting,
+    preprocessing,
 )
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import to_pairs
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import (
@@ -36,12 +36,12 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.training import 
 def read_dataset(*, path: Path) -> list[dict[str, Any]]:
     import polars as pl
 
-    return pl.read_parquet(path, columns=records.INPUT_COLUMNS).to_dicts()
+    return pl.read_parquet(path, columns=preprocessing.INPUT_COLUMNS).to_dicts()
 
 
 def sample(args: argparse.Namespace) -> None:
     model = bundle.load()
-    prepared = records.prepare(
+    prepared = preprocessing.prepare(
         structures=read_dataset(path=args.dataset),
         exclusions=model.exclusions,
     )
@@ -116,9 +116,11 @@ def _evaluate(args: argparse.Namespace) -> dict[str, Any]:
     structures = read_dataset(path=args.dataset)
     # candidates and the committed model are judged on the same structures:
     # those the next model will be fitted on
-    prepared = records.prepare(structures=structures, exclusions=records.EXCLUSIONS)
+    prepared = preprocessing.prepare(
+        structures=structures, exclusions=preprocessing.EXCLUSIONS
+    )
     all_labels = labels.load(path=args.labels)
-    fit = algorithms.fit_function()
+    fit = fitting.fit
 
     result = evaluation.run(
         records=prepared,
@@ -247,7 +249,7 @@ def train(args: argparse.Namespace) -> None:
     honest = selection.out_of_fold(folds=result.folds, target=args.precision_target)
     bundle.save(
         matcher=matcher,
-        exclusions=records.EXCLUSIONS,
+        exclusions=preprocessing.EXCLUSIONS,
         metadata={
             "dataset": {"key": args.dataset_key, "structures": len(prepared)},
             "labels": {

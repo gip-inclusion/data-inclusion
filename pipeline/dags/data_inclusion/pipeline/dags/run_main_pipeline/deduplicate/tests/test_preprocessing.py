@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import records
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import preprocessing
 
 
 def test_prepare(structure_factory):
@@ -13,7 +13,7 @@ def test_prepare(structure_factory):
         courriel="Contact@Example.org",
     )
 
-    assert records.prepare(structures=[structure]) == {
+    assert preprocessing.prepare(structures=[structure]) == {
         "dora-1": {
             "id": "dora-1",
             "source": "dora",
@@ -188,7 +188,7 @@ def test_prepare(structure_factory):
     ],
 )
 def test_prepare_values(structure_factory, overrides, expected):
-    prepared = records.prepare(structures=[structure_factory(**overrides)])
+    prepared = preprocessing.prepare(structures=[structure_factory(**overrides)])
 
     assert {field: prepared["dora-1"][field] for field in expected} == expected
 
@@ -196,37 +196,39 @@ def test_prepare_values(structure_factory, overrides, expected):
 @pytest.mark.parametrize(
     ("overrides", "exclusions", "kept"),
     [
-        pytest.param({}, records.Exclusions(), True, id="kept by default"),
-        pytest.param({"nom": None}, records.Exclusions(), False, id="no name"),
-        pytest.param({"nom": "   "}, records.Exclusions(), False, id="blank name"),
+        pytest.param({}, preprocessing.Exclusions(), True, id="kept by default"),
+        pytest.param({"nom": None}, preprocessing.Exclusions(), False, id="no name"),
+        pytest.param(
+            {"nom": "   "}, preprocessing.Exclusions(), False, id="blank name"
+        ),
         pytest.param(
             {"nom": "🙂"},
-            records.Exclusions(),
+            preprocessing.Exclusions(),
             False,
             id="a name that is empty once cleaned",
         ),
         pytest.param(
             {"id": "x" * 10},
-            records.Exclusions(max_id_length=10),
+            preprocessing.Exclusions(max_id_length=10),
             True,
             id="id at the length limit",
         ),
         pytest.param(
             {"id": "x" * 11},
-            records.Exclusions(max_id_length=10),
+            preprocessing.Exclusions(max_id_length=10),
             False,
             id="id above the length limit",
         ),
         pytest.param(
             {"source": "mednum"},
-            records.Exclusions(sources=("mednum",)),
+            preprocessing.Exclusions(sources=("mednum",)),
             False,
             id="excluded source",
         ),
     ],
 )
 def test_prepare_exclusions(structure_factory, overrides, exclusions, kept):
-    prepared = records.prepare(
+    prepared = preprocessing.prepare(
         structures=[structure_factory(**overrides)],
         exclusions=exclusions,
     )
@@ -235,4 +237,4 @@ def test_prepare_exclusions(structure_factory, overrides, exclusions, kept):
 
 
 def test_input_columns(structure_factory):
-    assert sorted(structure_factory()) == sorted(records.INPUT_COLUMNS)
+    assert sorted(structure_factory()) == sorted(preprocessing.INPUT_COLUMNS)

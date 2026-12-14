@@ -1,10 +1,9 @@
 # Structure deduplication: target design
 
-Status: phases 1 and 2 of the migration (§11) are implemented: the package, the shadow task, the
-labels and the training commands exist, and the model has been retrained. Phases 3 to 5 are to
-come: nothing in production reads the new implementation yet. The sections below describe the
-target; where the code already does it, they describe the code. How to use the package is in
-`README.md`.
+Status: phases 1 to 4 of the migration (§11) are done: the pipeline deduplicates with this
+package and the retrained model. Phase 5 is to come: the old implementation (the function in
+Postgres, its model, the notebook) still exists, unused. The sections below describe the code.
+How to use the package is in `README.md`.
 
 ## 0. Why
 
@@ -61,19 +60,13 @@ New package next to the main DAG, like `run_main_pipeline/geocode/`:
 
 ```
 pipeline/dags/data_inclusion/pipeline/dags/run_main_pipeline/deduplicate/
-  records.py          # Record type + prepare(): the only preprocessing
-  matcher.py          # Matcher and Fit protocols, Cluster type
+  preprocessing.py    # Record type + prepare(): the only preprocessing
+  matcher.py          # DedupeMatcher: score, cluster, predict, save/load; Cluster type
+  fitting.py          # the variables, the blocking rules, fit() -> DedupeMatcher
   bundle.py           # save/load model bundle, compatibility checks
+  inference.py        # deduplicate(data, matcher): rows in, rows out, numbered clusters
+  tasks.py            # Airflow task int__resultats_deduplication_v1
   model/              # committed bundle: matcher.bin, params.json, metadata.json
-  algorithms/
-    dedupe/
-      matcher.py      # DedupeMatcher: score, cluster, predict, save/load
-      fitting.py      # the variables, the blocking rules, fit() -> DedupeMatcher
-  inference/
-    deduplicate.py    # deduplicate(data, matcher): rows in, rows out
-    clusters.py       # deterministic cluster ids
-    tasks.py          # Airflow task int__resultats_deduplication_v1
-    dag.py            # temporary DAG shadow_deduplicate_structures, until the switch (§11)
   training/
     labels.py         # load/validate/write labels
     labels.json       # ground truth, id-only
@@ -85,13 +78,12 @@ pipeline/dags/data_inclusion/pipeline/dags/run_main_pipeline/deduplicate/
     __main__.py       # argparse: sample / label / show / evaluate / train
   README.md           # English, replaces deduplication/README.md
   SPEC.md             # this document
-  conftest.py
-  test_*.py           # next to what they test
+  tests/              # all the tests of the package, and their fixtures
 ```
 
-The top level is shared. `inference/` is what the pipeline runs and `training/` what a developer
-runs: neither imports the other, and nothing the pipeline loads imports `training/` or a
-`fitting.py`. A test enforces it.
+The top level is shared. `inference.py` and `tasks.py` are what the pipeline runs, `fitting.py`
+and `training/` what a developer runs: neither side imports the other, and nothing the pipeline
+loads imports `training/` or `fitting.py`. A test enforces it.
 
 Dependencies: the shared `pipeline/requirements/tasks/requirements.txt`, as the pattern does, so
 training and inference resolve the same lock. A dedicated requirements file is the fallback if
@@ -99,7 +91,7 @@ training and inference resolve the same lock. A dedicated requirements file is t
 
 ## 3. Data contracts
 
-### Input record (`records.py`)
+### Input record (`preprocessing.py`)
 
 `id, source, nom, commune, adresse, latitude, longitude, code_postal, code_insee, siret, telephone,
 courriel, site_web, date_maj, _has_valid_address`.
@@ -139,34 +131,44 @@ It also derives what the model compares and the source does not give as such:
 ### Outputs table (`int__resultats_deduplication_v1`)
 
 Written by the task in `public_intermediate`, fully replaced on every run in one transaction, with
-explicit column types so that an empty result still creates it. Declared in the existing
-`python_models` dbt source (`003_enrichments/_sources.yml`).
+explicit column types so that an empty result still creates it. Declared in the `python_models`
+dbt source, next to the model that reads it (`004_finals/_sources.yml`).
 
-Until the switch (§11), that declaration carries no data test: the main pipeline builds the
-directory it is in, and would run them on a table it does not write, which does not exist before
-the shadow DAG has run. The step checks its own results instead, before they are written:
-`structure_id` unique, no missing value. The `not_null` and `unique` tests come back with the
-switch, when the task runs in the main pipeline, upstream of what reads the table.
+That declaration carries no data test: the model that reads the table, built right after the
+task, tests what it reads (`structure_id` unique, no missing value). The step does not check
+its results itself.
 
 Columns: `structure_id, cluster_id, score`. Singletons excluded.
 
-- `cluster_id` = smallest `structure_id` of the cluster (TEXT, to be treated as opaque). Stable as
-  long as that member stays in the cluster.
+- `cluster_id` = a number, as TEXT: clusters are numbered from 1 in the order of their first
+  member. It tells the clusters of one run apart and nothing more: the same cluster can get
+  another number on the next run, as with the function in Postgres. The smallest `structure_id`
+  of the cluster was used at first, which is stable; it was dropped because it reads as a
+  structure, and suggests that this one stands for the others.
 - `score` ∈ [0, 1], matcher-defined membership confidence.
 
 ### Consumer (`int__doublons_structures_v1`)
 
-The existing dbt model keeps its name, columns (`source` and `size` are added by the model, as
-today), materialization and tests. In the end state it selects from the source instead of calling
-`processings.deduplicate`. Downstream dbt models, marts `_cluster_id` and the API are unchanged.
+The dbt model keeps its name and columns (`source` and `size` are added by the model). It
+selects from the source instead of calling `processings.deduplicate`, and lives with the final
+structures it is derived from (`004_finals`), where its tests run: `not_null`, `unique`, the
+relationship to the structures, the score range and the size of clusters (30 warn, 50 error).
+The marts `_cluster_id` and the API are unchanged.
 
-## 4. Matcher interface
+It is built right after the task, in the same run (§6).
 
-An algorithm provides two things: a function that fits a matcher, and the matcher it returns.
-A matcher is always fitted; only the matcher is needed in the pipeline.
+The three models that counted and paired duplicates for analytics
+(`int__doublons_paires_structures_v1`, `int__doublons_nb_mono_source_v1`,
+`int__doublons_nb_cross_source_v1`) were read by nothing and are removed.
+
+## 4. The matcher
+
+The package uses the `dedupe` library and nothing else: there is no interface between it and
+the rest of the code. A matcher is a fitted model; `fitting.fit` returns one, and only the
+matcher is needed in the pipeline.
 
 ```python
-class Matcher(Protocol):
+class DedupeMatcher:
     params: dict  # what it is made of, for params.json
 
     def score_pairs(self, *, records) -> list[ScoredPair]: ...
@@ -177,16 +179,18 @@ class Matcher(Protocol):
     def load(cls, *, path, params) -> Self: ...
 
 
-class Fit(Protocol):
-    def __call__(self, *, records, labels, threshold=None) -> Matcher: ...
+def fit(*, records, labels, threshold=None) -> DedupeMatcher: ...
 ```
 
 - `params` is the content of `params.json` (§5). `load` takes from it only what the state file
-  does not hold (the threshold, for dedupe), and only `bundle.py` reads the file.
-- Everything outside `algorithms/` depends on these protocols only (evaluation, task, CLI).
-  `algorithms/__init__.py` gives the matcher class and the fit function of an algorithm by name.
+  does not hold (the threshold), and only `bundle.py` reads the file.
+- An interface (`Matcher` and `Fit` protocols, algorithms registered by name) was written first,
+  for the algorithms of §9, and removed at the switch: with one implementation it only restated
+  `DedupeMatcher`. The step and the evaluation still receive the matcher and the fit function
+  as arguments, which is what lets the tests give them fake ones. An interface comes back with
+  a second algorithm, drawn from two real cases.
 - `DedupeMatcher` wraps blocking + scoring + clustering as one unit, because dedupe does.
-- The design of a dedupe model is code, in `algorithms/dedupe/fitting.py`: the variables, what
+- The design of the model is code, in `fitting.py`: the variables, what
   two structures are compared on, and the blocking rules, which structures get compared at all.
   dedupe can learn blocking rules, from a sample it draws at random; two fits then compare and
   merge different pairs. With the rules written, a fit only learns the weight of each variable
@@ -194,8 +198,8 @@ class Fit(Protocol):
   `threshold` is the only parameter of a fit.
 - Pairs scored under 0.05 are left out of the clustering: together they can link tens of
   thousands of structures in one group, which dedupe clusters in one piece.
-- Future pair-level scorers (Splink, classifier, LLM, Jev) implement the same protocol by composing
-  candidate generation → pair scoring → clustering internally. That decomposition is not built now.
+- Future pair-level scorers (Splink, classifier, LLM, Jev) would compose candidate generation →
+  pair scoring → clustering. That decomposition is not built now.
 
 ## 5. Model bundle (in git; MLflow later)
 
@@ -208,8 +212,8 @@ names, which the model then holds, for no measurable gain.
 - `params.json`: algorithm, threshold, variables, blocking rules, exclusions. A record of
   what the model is made of, written from the model itself when it is saved, so that a pull
   request shows what changed. Fitting never reads it: the variables, the blocking rules and the
-  exclusions of the next model are in the code. Loading reads the algorithm, the threshold and
-  the exclusions. A test checks that the committed file says what is in `matcher.bin`.
+  exclusions of the next model are in the code. Loading reads the threshold and the
+  exclusions. A test checks that the committed file says what is in `matcher.bin`.
 - `metadata.json`: dataset key, labels hash + counts, commit of the training code and whether
   it had uncommitted changes, library versions, metrics with the threshold they are for.
 
@@ -229,7 +233,7 @@ Rules
 
 ### Step
 
-`deduplicate(data, matcher, exclusions)` in `deduplicate.py`: a plain function, rows in and rows
+`deduplicate(data, matcher, exclusions)` in `inference.py`: a plain function, rows in and rows
 out. It runs `prepare` → `matcher.predict` → cluster ids. The matcher is passed in, so tests inject
 a fake one.
 It does not know about dbt or Airflow.
@@ -259,22 +263,33 @@ warehouse connection. The wrapper has no unit test: it is checked by a real DAG 
 `tasks.int__resultats_deduplication_v1.function()` with `AIRFLOW_CONN_PG` set
 (`airflow tasks test` hangs on virtualenv tasks).
 
-### Orchestration (end state)
+### Orchestration
+
+In `run_main_pipeline`, every hour:
 
 ```
-dbt_build_finals -> int__resultats_deduplication_v1 -> dbt_build_deduplicate -> dbt_build_marts
+build_enrichments_models -> build_finals_models -> dbt_build_marts -> export_dataset
+
+build_finals_models, one task per model:
+
+int__structures_v1 -> int__resultats_deduplication_v1 -> int__doublons_structures_v1
+int__services_v1   -> int__criteres_qualite_v1
+int__structures_v1, int__services_v1 -> int__erreurs_validation_v1
 ```
 
-- No split of the layer's `dbt build`, since there is no inputs model.
-- `dbt_build_deduplicate` runs with `trigger_rule=ALL_DONE`, and keeps running the existing tests
-  (size bounds 20 warn / 50 error stay).
+- The build of the finals is split by model, so that the task runs between the model it reads
+  and the model it feeds: the clusters in the marts are those of the structures of the same run.
+- Every task has the default trigger rule. The single build of the finals ran whatever happened
+  upstream (`ALL_DONE`); the finals are no longer built when the enrichments fail.
+- Each task is a `dbt build` of one model, with its tests: together they run the same tests as
+  the single build did.
 
-### Behaviour on failure (end state)
+### Behaviour on failure
 
 | What fails | What happens |
 |---|---|
-| The task | It is marked failed in Airflow. `int__doublons_structures_v1` is rebuilt from the previous run's outputs table: its inner join on current structures drops members that no longer exist, and new structures get no cluster until the next successful run. Marts are exported. |
-| The task, on a database where it never succeeded | The outputs table does not exist, so `int__doublons_structures_v1` fails and the marts that need it are not rebuilt. |
+| The task | `int__doublons_structures_v1` and the marts are not rebuilt in this run: the previous marts and export stay, as when the function in Postgres failed. The other finals are built. |
+| A test of `int__doublons_structures_v1` | The same: the marts are not rebuilt in this run. |
 
 ## 7. Training and evaluation
 
@@ -328,20 +343,20 @@ first trusted evaluation was ≥ 1000 pairs with ≥ 200 matches. There are 1,34
 
 ## 8. Testing
 
-- Tests live next to the module and run in the "Test pipeline python steps" CI step added by the
+- Tests live in `tests/` and run in the "Test pipeline python steps" CI step added by the
   geocode branch (pytest on `run_main_pipeline/`, excluding `integration`).
-- Unit tests with a fake `Matcher` injected (no mocks): `deduplicate`, `prepare`, labels
+- Unit tests with a fake matcher injected (no mocks): `deduplicate`, `prepare`, labels
   validation, cluster ids, metrics, fold construction.
 - One `DedupeMatcher` round trip (fit → save → load → predict) on synthetic fixtures, and a
   check that two fits on the same input give the same model.
 - `params.json` says what is in the committed `matcher.bin`.
-- The current `test_deduplicate.py` case (two identical "LE PONT" records) is kept as a regression
+- The `test_deduplicate.py` case of the function in Postgres (two identical "LE PONT" records) is kept as a regression
   test against the committed `model/`. It runs in CI with no external service.
 - Notebook outputs must be empty (checked in CI).
 
 ## 9. Alternatives to benchmark later
 
-Same labels, same protocol, behind the `Matcher` protocol.
+Same labels, same protocol. A second algorithm brings back an interface for matchers (§4).
 
 | Candidate | Role | Why consider |
 |---|---|---|
@@ -362,7 +377,7 @@ References on Jev:
 ## 10. Kept in mind, not built
 
 - **Label overrides at inference** (must-link / cannot-link), as a post-processing step on clusters
-  in `clusters.py`. Needs no change to the `Matcher` protocol.
+  in `inference.py`. Needs no change to the matcher.
 - **Field reports** of duplicates ingested into the labels.
 - **MLflow**, in steps:
   1. `evaluate`/`train` log params, metrics and the report as runs, to compare algorithms.
@@ -455,11 +470,19 @@ production model merges 17,000.
 
 ### Phase 4: switch
 
-9. One PR: `int__doublons_structures_v1` selects from the source instead of calling the UDF, the
-   task moves into `run_main_pipeline`, upstream of `dbt_build_deduplicate` (§6), and the
-   temporary DAG is deleted. Rollback = revert this PR.
+9. One PR: `int__doublons_structures_v1` selects from the source instead of calling the UDF and
+   moves to the finals, the task moves into `run_main_pipeline` (§6), and the temporary DAG
+   is deleted. Rollback = revert this PR.
    Note that this switches code path and model at once; the phase 1 parity check is what isolates
    the two.
+
+What changed from the first design, decided at the switch: clusters are numbered (§3); the
+consumer is one of the finals, whose build is split by model around the task, with the default
+trigger rules (§6); the warning on cluster sizes moves from 20 to 30, the
+largest cluster of the model holding 22 structures; the analytics models are removed (§3).
+
+For users: about 38,000 pairs are merged where 17,000 were, so `exclure_doublons` hides more
+structures, and every `_cluster_id` changes.
 
 ### Phase 5: clean up
 
@@ -467,15 +490,18 @@ production model merges 17,000.
     - `pipeline/dbt/macros/udfs/deduplicate/` and `udf__deduplicate()` in `create_udfs.sql`
     - the function itself, by hand in each existing database
       (`DROP FUNCTION IF EXISTS processings.deduplicate;`), since nothing drops it anymore
+    - the tables of the three analytics models, by hand in each existing database
+      (`DROP TABLE IF EXISTS public_intermediate.int__doublons_paires_structures_v1,
+      public_intermediate.int__doublons_nb_mono_source_v1,
+      public_intermediate.int__doublons_nb_cross_source_v1;`)
     - the model and dedupe dependencies in `datawarehouse/` (after checking other UDFs' needs)
     - `DEDUPLICATE_MODEL_PATH` in CI
     - top-level `deduplication/`; update `AGENTS.md`
 
 ## 12. Open points
 
-- How many prod runs count as confirmation before the switch (proposal: one week of scheduled runs).
-- The task has not been run in the Airflow image since its query and the input columns changed
-  (`site_web`, the join for `_has_valid_address`).
+- The task now runs every hour instead of once a day: its duration and memory are to be
+  watched on the first runs.
 - The committed model clears the precision target by the narrowest margin, and merges 75 of the
   220 pairs labelled `unsure`. Whether those merges are acceptable is a judgement on each kind:
   the services of one organisation behind one front door are one structure by the labelling
@@ -485,6 +511,6 @@ production model merges 17,000.
   two organisations in one building with no contact to tell them apart.
 - Duplicates no blocking rule compares are invisible to the labels too, since the labels were
   drawn from what models compare. Probing them means labelling a sample drawn from a looser rule.
-- The consumer's tests bound cluster sizes (20 warn, 50 error). The committed model's largest
-  cluster holds 25 structures: clusters of services of one organisation are correct by the
-  labelling rule and can exceed the warning bound.
+- The consumer's tests bound cluster sizes (30 warn, 50 error). The committed model's largest
+  cluster holds 22 structures: clusters of services of one organisation are correct by the
+  labelling rule and can grow.

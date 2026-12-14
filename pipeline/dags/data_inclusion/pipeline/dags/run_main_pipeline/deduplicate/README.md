@@ -2,9 +2,10 @@
 
 Finds the structures that are the same one, known from several sources or entered twice.
 
-- In the pipeline, a task runs the committed model (`model/`) on all the structures and writes
-  `public_intermediate.int__resultats_deduplication_v1`: one row per structure that has duplicates,
-  with the id of its cluster.
+- In the pipeline, a task of `run_main_pipeline` runs the committed model (`model/`) on all the
+  structures and writes `public_intermediate.int__resultats_deduplication_v1`: one row per
+  structure that has duplicates, with the number of its cluster. `int__doublons_structures_v1`
+  reads it right after, to fill `_cluster_id` in the marts.
 - On a developer's machine, the commands below improve that model: annotate pairs, measure
   candidates, replace the model.
 
@@ -12,17 +13,18 @@ The model is what is committed in `model/`. Changing it is a pull request.
 
 ## Layout
 
-The top level is shared. `inference/` is what the pipeline runs, `training/` what a developer
-runs; neither imports the other, and the pipeline loads no training code (`test_layout.py`).
+The top level is shared. `inference.py` and `tasks.py` are what the pipeline runs, `training/`
+what a developer runs; neither imports the other, and the pipeline loads no training code (`tests/test_layout.py`).
 
 | Where | Role |
 |---|---|
-| `records.py` | The only preprocessing of structures, shared by training and inference. |
-| `matcher.py` | What the package needs from an algorithm: a `Matcher`, which finds duplicates, and a function that fits one. |
+| `preprocessing.py` | The only preprocessing of structures, shared by training and inference. |
+| `matcher.py` | Finds duplicates with a fitted model, using the [dedupe](https://github.com/dedupeio/dedupe) library. |
+| `fitting.py` | Fits a model, and is where the variables and the blocking rules are defined. Not loaded by the pipeline. |
 | `bundle.py` | Reads and writes `model/`. Refuses a model written with other library versions. |
+| `inference.py` | The step: structures in, one row per structure that has duplicates out. |
+| `tasks.py` | The Airflow task of `run_main_pipeline` that runs the step. |
 | `model/` | The committed model: see below. |
-| `algorithms/dedupe/` | The only algorithm for now, the [dedupe](https://github.com/dedupeio/dedupe) library. `matcher.py` finds duplicates with a fitted model; `fitting.py` fits one, and is where the variables and the blocking rules are defined. |
-| `inference/` | The step (`deduplicate.py`, `clusters.py`), its Airflow task and its DAG. |
 | `training/labels.py`, `labels.json` | The ground truth: pairs judged by a human. Ids only. |
 | `training/sampling.py`, `annotation.py` | Drawing pairs to annotate, and asking in the terminal. |
 | `training/evaluation.py`, `selection.py`, `report.py` | Measuring candidates, choosing one, reporting. |
@@ -30,10 +32,10 @@ runs; neither imports the other, and the pipeline loads no training code (`test_
 
 ### Other algorithms
 
-Another algorithm is a package next to `algorithms/dedupe/`, with a `Matcher` and a function
-that fits one, registered in `algorithms/__init__.py`. Labels, evaluation and reports do not
-depend on the algorithm: a candidate is measured against the committed model whatever each is
-made of. None has been tried yet. The one worth trying first:
+The package assumes dedupe: there is no interface for other algorithms, and one would be
+written with the second. Labels, evaluation and reports only need what `DedupeMatcher` offers:
+something that scores pairs and groups them. None has been tried yet. The one worth trying
+first:
 
 - [splink](https://github.com/moj-analytical-services/splink), a probabilistic record linkage
   library. Where dedupe fits a classifier on labelled pairs, splink estimates its weights from
@@ -46,14 +48,14 @@ made of. None has been tried yet. The one worth trying first:
 
 | File | Content | Read when finding duplicates |
 |---|---|---|
-| `matcher.bin` | The fitted state. For dedupe: the variables, the weights and the blocking rules. | All of it. |
-| `params.json` | What the model is made of and was fitted with: variables, blocking rules, `threshold`, exclusions. | `algorithm`, `threshold` and `exclusions` only. |
+| `matcher.bin` | The fitted state: the variables, the weights and the blocking rules. | All of it. |
+| `params.json` | What the model is made of and was fitted with: variables, blocking rules, `threshold`, exclusions. | `threshold` and `exclusions` only. |
 | `metadata.json` | Where it comes from: dataset, labels, commit, library versions, metrics. | The library versions. |
 
 `params.json` is a record, written when a model is saved: it lets a pull request show what
 changed in a model. Fitting never reads it. What the *next* model is fitted with is in the code:
-the variables and the blocking rules in `algorithms/dedupe/fitting.py`, the exclusions in
-`records.py`. A test checks that `params.json` says what is really in `matcher.bin`.
+the variables and the blocking rules in `fitting.py`, the exclusions in
+`preprocessing.py`. A test checks that `params.json` says what is really in `matcher.bin`.
 
 ### Blocking rules
 
@@ -154,10 +156,11 @@ user would observe.
 4. Check that the new model is no worse than the committed one: recall, share of `match` among the
    gained pairs, largest clusters (all in `summary.md`).
 5. Commit `model/` on its own and open a pull request with `summary.md` in its description. A
-   human reviews and merges: the model in production is the one on `main`.
+   human reviews and merges: the model in production is the one on `main`, used by the
+   pipeline from its next run.
 
 `pytest` on this directory includes a regression test against the committed model
-(`inference/test_deduplicate.py`): if a new model fails it, that is a finding to explain.
+(`tests/test_inference.py`): if a new model fails it, that is a finding to explain.
 
 ## To do: MLflow
 

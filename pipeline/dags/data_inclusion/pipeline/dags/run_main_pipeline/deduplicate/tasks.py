@@ -17,7 +17,8 @@ def int__resultats_deduplication_v1():
     found by looking at all the structures, so it runs on the entire dataset
     and the results table is replaced on every run.
 
-    The table has one row per structure that has at least one duplicate.
+    The table has one row per structure that has at least one duplicate. It is
+    read by the `int__doublons_structures_v1` model, built right after.
     """
     import multiprocessing
 
@@ -27,10 +28,8 @@ def int__resultats_deduplication_v1():
 
     from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
         bundle,
-        records,
-    )
-    from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.inference import (
-        deduplicate,
+        inference,
+        preprocessing,
     )
 
     # dedupe scores pairs in worker processes. airflow runs this function from
@@ -49,7 +48,9 @@ def int__resultats_deduplication_v1():
     # the flag is set by the geocoding, as in the marts
     flag = "_has_valid_address"
     columns = ", ".join(
-        f"structures.{column}" for column in records.INPUT_COLUMNS if column != flag
+        f"structures.{column}"
+        for column in preprocessing.INPUT_COLUMNS
+        if column != flag
     )
     rows = pg_hook.get_records(
         sql=f"""
@@ -62,12 +63,15 @@ def int__resultats_deduplication_v1():
         """,
     )
     # in the order of the query: the flag last
-    names = [column for column in records.INPUT_COLUMNS if column != flag] + [flag]
+    names = [
+        *(column for column in preprocessing.INPUT_COLUMNS if column != flag),
+        flag,
+    ]
     structures = [dict(zip(names, row, strict=True)) for row in rows]
 
     model = bundle.load()
 
-    results = deduplicate.deduplicate(
+    results = inference.deduplicate(
         data=structures,
         matcher=model.matcher,
         exclusions=model.exclusions,

@@ -8,7 +8,9 @@ from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.matcher import (
     ScoredPair,
     to_pairs,
 )
-from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.records import Record
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate.preprocessing import (
+    Record,
+)
 
 # pairs the model puts in the same cluster: measures its precision
 MERGED = "merged"
