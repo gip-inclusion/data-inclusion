@@ -8,7 +8,8 @@ models:
       Holds the clusters of duplicates for every structure.
       A given structure can only be part of a maximum of one cluster of duplicates.
       Read from the results of the `int__resultats_deduplication_v1` airflow task, which runs
-      between the build of `int__structures_v1` and the build of this model.
+      between the build of `int__structures_v1` and the build of this model:
+      the clusters are those of the structures of the same run.
     columns:
       - name: cluster_id
         description: |

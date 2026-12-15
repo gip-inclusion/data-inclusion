@@ -11,6 +11,17 @@ Finds the structures that are the same one, known from several sources or entere
 
 The model is what is committed in `model/`. Changing it is a pull request.
 
+## Goals
+
+- One implementation of preprocessing and prediction, used by training and by the pipeline.
+- A retrain is one command, reproducible, and leaves a complete record next to the model.
+- Quality numbers that can be trusted, and compared between algorithms.
+- The production model is always identifiable: version, data, labels, code, parameters.
+
+Not goals, for now: labelling or judging pairs with an LLM, enforcing labels when finding
+duplicates, tracking runs and models in MLflow (see below), deduplicating services, a labelling
+UI, scheduled retraining.
+
 ## Layout
 
 The top level is shared. `inference.py` and `tasks.py` are what the pipeline runs, `training/`
@@ -51,6 +62,9 @@ first:
 | `matcher.bin` | The fitted state: the variables, the weights and the blocking rules. | All of it. |
 | `params.json` | What the model is made of and was fitted with: variables, blocking rules, `threshold`, exclusions. | `threshold` and `exclusions` only. |
 | `metadata.json` | Where it comes from: dataset, labels, commit, library versions, metrics. | The library versions. |
+
+The model holds weights and rules, and no data from the structures: the repository is public,
+and some sources are not published.
 
 `params.json` is a record, written when a model is saved: it lets a pull request show what
 changed in a model. Fitting never reads it. What the *next* model is fitted with is in the code:
@@ -99,6 +113,8 @@ a contact of its own: two agencies that only share those are `distinct`.
 
 `unsure` pairs are neither learnt from nor counted as right or wrong. They are reported apart:
 each one is a question about what we call a structure, or about data we lack to tell them apart.
+Counting them all as `distinct` was measured: it breaks up the doubtful clusters and costs 17
+points of recall, since many of them look, in the data, like real duplicates.
 
 Merged structures are shown as one: a wrong `match` hides a place someone could have gone to.
 
@@ -125,6 +141,17 @@ memory, set `TMPDIR` to a directory on disk.
 | `show` | Prints labels with the two structures they are about, side by side. Filters add up: `--label`, `--source`, `--stratum`, `--date`, `--id`, `--pairs <file>`. The output holds data from the structures. |
 | `evaluate --out <directory>` | Measures candidate models against the labels and writes `summary.md` (figures and ids only) and `detail.txt` (data from the structures, not to be shared). Changes nothing. |
 | `train --out <directory> --dataset-key <key>` | Runs `evaluate`, fits the best candidate on all the labels, **overwrites `model/`**, and writes `diff_pairs.json`: the pairs the new model merges and the committed one did not, and the reverse. The key says where the dataset comes from in the datalake: it is kept with the model. |
+
+### Running the task of the pipeline
+
+`airflow tasks test` hangs on tasks that run in a virtualenv. To run the task against a
+warehouse, call its function, with the connection in the environment:
+
+```bash
+AIRFLOW_CONN_PG=postgresql://<user>:<password>@<host>:<port>/<database> uv run python -c "
+from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import tasks
+tasks.int__resultats_deduplication_v1.function()"
+```
 
 ### How candidates are measured
 
@@ -161,6 +188,30 @@ user would observe.
 
 `pytest` on this directory includes a regression test against the committed model
 (`tests/test_inference.py`): if a new model fails it, that is a finding to explain.
+
+## Known limits
+
+- The model committed on 2026-12-01 clears the precision target by the narrowest margin, and
+  merges about a third of the pairs labelled `unsure`. Whether those merges are acceptable is a
+  judgement on each kind: the services of one organisation behind one front door are one
+  structure by the labelling rule, and some sources (the benefit schemes in fredo) record
+  services as structures, which is better fixed in their mapping.
+- Some wrong merges resist every threshold: two agencies of one network in the same commune,
+  two organisations in one building with no contact to tell them apart.
+- Duplicates no blocking rule compares are invisible to the labels too, since the labels were
+  drawn from what models compare. Probing them means labelling a sample drawn from a looser
+  rule.
+
+## Tried, not kept
+
+- **Weighing the common words of the names less.** It takes the words of all the names, which
+  the model then holds, and the model is public. No measurable gain either.
+- **Comparing the name of a structure with the email of the other.** Where emails otherwise say
+  nothing, the name found in the other's email is 145 duplicates against 5 on the labels. But
+  the model already finds 123 of those 145, and the comparison pushes towards merging the
+  services of one organisation.
+- **Comparing the dates of update by year**, to tolerate fields that drift over time. The
+  duplicates the model misses are no further apart in time than those it finds.
 
 ## To do: MLflow
 
