@@ -8,4 +8,4 @@ sources:
       - name: etablissement_historique
       - name: stock_etablissement
       - name: etablissement_succession
-      - name: stock_unite_legale
+      # - name: stock_unite_legale
