@@ -24,7 +24,8 @@ final AS (
         structures.siret                                                                             AS "siret",
         structures.telephone                                                                         AS "telephone",
         structures.courriel                                                                          AS "courriel",
-        structures.site_web                                                                          AS "site_web",
+        -- several urls can be given, separated by a pipe
+        NULLIF(SPLIT_PART(structures.site_web, '|', 1), '')                                          AS "site_web",
         COALESCE(structures.presentation_detail, structures.presentation_resume)                     AS "description",
         structures.horaires                                                                          AS "horaires_accueil",
         NULL                                                                                         AS "accessibilite_lieu",
