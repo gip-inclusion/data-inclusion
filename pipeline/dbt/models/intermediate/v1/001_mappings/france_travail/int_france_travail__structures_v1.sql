@@ -17,10 +17,7 @@ final AS (
         'https://www.francetravail.fr'                     AS "site_web",
         NULL                                               AS "description",
         processings.france_travail_opening_hours(horaires) AS "horaires_accueil",
-        CASE
-            WHEN dispositif_adeda
-                THEN 'https://www.francetravail.fr/actualites/a-laffiche/2022/adeda-un-dispositif-pour-mieux-a.html'
-        END                                                AS "accessibilite_lieu",
+        NULL                                               AS "accessibilite_lieu",
         ARRAY['france-travail']                            AS "reseaux_porteurs"
     FROM agences
 )
