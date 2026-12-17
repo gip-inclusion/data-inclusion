@@ -127,6 +127,8 @@ def run_main_pipeline():
         )(
             command="build",
             select="intermediate.v1.003_enrichments",
+            # built by the `check_urls` dag
+            exclude="int__urls_verifiees_v1",
         )
 
         chain(
