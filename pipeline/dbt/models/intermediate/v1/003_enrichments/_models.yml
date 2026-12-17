@@ -191,6 +191,28 @@ models:
         data_tests:
           - not_null
 
+  - name: int__urls_verifiees_v1
+    description: |
+      The URL to publish for each link given by the providers.
+      Built by the `check_urls` airflow DAG, not by `run_main_pipeline`.
+      Not used yet: it shadows `int__urls_v1`.
+    config:
+      indexes:
+        - columns: ['input_url']
+          unique: true
+    columns:
+      - name: input_url
+        description: The value given by the provider.
+        data_tests:
+          - not_null
+          - unique
+      - name: url
+        description: |
+          NULL when the link must not be published: it is malformed, or it failed at least 3 times
+          in a row over at least 7 days.
+        data_tests:
+          - dbt_utils.not_empty_string
+
   - name: int__sirets_v1
     columns:
       - name: id
@@ -358,6 +380,28 @@ unit_tests:
         - {id: solo, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789'} # hardbounce : only email is hidden
         - {id: fredo_gate, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789'} # if email is NULL, we keep the phone number and the contact name
         - {id: tel, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: NULL} # if phone number is not valid, we set it to NULL
+
+  - name: test_urls_verifiees_v1
+    model: int__urls_verifiees_v1
+    given:
+      - input: source('python_models', 'int__resultats_urls_v1')
+        rows:
+          - {input_url: malformed, cleaned_url: null, failure_count: 0}
+          - {input_url: never-checked, cleaned_url: https://a.fr, failure_count: 0}
+          - {input_url: success, cleaned_url: https://b.fr, resolved_url: https://www.b.fr/, failure_count: 0, last_checked_at: 2026-01-09 00:00:00+00}
+          - {input_url: never-succeeded, cleaned_url: https://c.fr, failure_count: 1, first_failure_at: 2026-01-01 00:00:00+00, last_checked_at: 2026-01-01 00:00:00+00}
+          - {input_url: too-few-failures, cleaned_url: https://d.fr, resolved_url: https://www.d.fr/, failure_count: 2, first_failure_at: 2026-01-01 00:00:00+00, last_checked_at: 2026-01-09 00:00:00+00}
+          - {input_url: too-soon, cleaned_url: https://e.fr, resolved_url: https://www.e.fr/, failure_count: 3, first_failure_at: 2026-01-01 00:00:00+00, last_checked_at: 2026-01-07 00:00:00+00}
+          - {input_url: dead, cleaned_url: https://f.fr, resolved_url: https://www.f.fr/, failure_count: 3, first_failure_at: 2026-01-01 00:00:00+00, last_checked_at: 2026-01-09 00:00:00+00}
+    expect:
+      rows:
+        - {input_url: malformed, url: null}
+        - {input_url: never-checked, url: https://a.fr}
+        - {input_url: success, url: https://www.b.fr/}
+        - {input_url: never-succeeded, url: https://c.fr}
+        - {input_url: too-few-failures, url: https://www.d.fr/}
+        - {input_url: too-soon, url: https://www.e.fr/}
+        - {input_url: dead, url: null}
 
   - name: test_urls_full_refresh_v1
     model: int__urls_v1

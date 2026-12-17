@@ -47,7 +47,7 @@ jobs:
         run: |
           uv venv .venv-steps &&
           uv pip install --python .venv-steps -r requirements/dev/requirements.txt -e . &&
-          .venv-steps/bin/pytest dags/data_inclusion/pipeline/dags/run_main_pipeline -vv -m 'not integration'
+          .venv-steps/bin/pytest dags/data_inclusion/pipeline/dags/run_main_pipeline dags/data_inclusion/pipeline/dags/check_urls -vv -m 'not integration'
 
   test-api:
     runs-on: ubuntu-latest

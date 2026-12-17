@@ -5,3 +5,34 @@ sources:
     schema: public_intermediate
     tables:
       - name: int__renommages_v1
+      - name: int__resultats_urls_v1
+        description: |
+          Links of the structures and services, with the result of their last check.
+          Written by the `check_urls` airflow DAG. One row per URL given by the providers,
+          those that are no longer given included for 30 days.
+        columns:
+          - name: input_url
+            description: The value given by the provider.
+          - name: cleaned_url
+            description: The URL once cleaned. NULL when malformed.
+          - name: resolved_url
+            description: |
+              On the last success, the URL that answered, after the permanent redirects that come
+              before any temporary one. A failure does not change it.
+          - name: final_url
+            description: The URL at the end of all the redirects.
+          - name: status_code
+            description: Status of the last response. NULL without a response.
+          - name: error
+            description: Why the last check failed.
+          - name: certificate_error
+            description: Set when the certificate of the site is invalid.
+          - name: last_checked_at
+            description: NULL when the URL was never checked.
+          - name: last_success_at
+          - name: first_failure_at
+            description: The first failure since the last success.
+          - name: failure_count
+            description: Number of failures since the last success.
+          - name: last_seen_at
+            description: The last run in which a provider gave the URL.
