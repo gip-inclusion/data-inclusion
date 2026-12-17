@@ -23,8 +23,8 @@ final AS (
         'https://cartographie.societenumerique.gouv.fr/cartographie/' || structures.id || '/details' AS "lien_source",
         structures.siret                                                                             AS "siret",
         structures.telephone                                                                         AS "telephone",
-        structures.courriel                                                                          AS "courriel",
-        -- several urls can be given, separated by a pipe
+        -- several emails or urls can be given, separated by a pipe
+        NULLIF(SPLIT_PART(structures.courriel, '|', 1), '')                                          AS "courriel",
         NULLIF(SPLIT_PART(structures.site_web, '|', 1), '')                                          AS "site_web",
         COALESCE(structures.presentation_detail, structures.presentation_resume)                     AS "description",
         structures.horaires                                                                          AS "horaires_accueil",
