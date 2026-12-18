@@ -11,6 +11,11 @@ version = "0.1.0"
 where = ["dags"]
 namespaces = true
 
+[tool.uv]
+# released mlflow-skinny (<=3.18.2) requires cachetools<8, airflow 3.4.1 constraints pin 8.x.
+# The cap is lifted upstream (mlflow/mlflow#28035): remove once released.
+override-dependencies = ["cachetools>=5.0.0"]
+
 [tool.ruff]
 src = ["dags", "tests"]
 
