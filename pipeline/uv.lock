@@ -2,6 +2,9 @@ version = 1
 revision = 3
 requires-python = ">=3.14"
 
+[manifest]
+overrides = [{ name = "cachetools", specifier = ">=5.0.0" }]
+
 [[package]]
 name = "data-inclusion-pipeline"
 version = "0.1.0"
