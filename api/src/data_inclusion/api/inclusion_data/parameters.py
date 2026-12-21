@@ -132,23 +132,28 @@ ScoreQualiteMinimumFilter = Annotated[
 ]
 
 
+# the bounds also reject `inf` and `nan`, which are valid floats
 SearchLatitudeFilter = Annotated[
     float | None,
     pydantic.Field(
+        ge=-90,
+        le=90,
         description="""Latitude du point de recherche.
                 Nécessite également de fournir `lon`.
                 Les résultats sont triés par ordre de distance croissante à ce point.
-            """
+            """,
     ),
 ]
 
 SearchLongitudeFilter = Annotated[
     float | None,
     pydantic.Field(
+        ge=-180,
+        le=180,
         description="""Longitude du point de recherche.
                 Nécessite également de fournir `lat`.
                 Les résultats sont triés par ordre de distance croissante à ce point.
-            """
+            """,
     ),
 ]
 
