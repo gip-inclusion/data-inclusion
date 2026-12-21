@@ -11,6 +11,19 @@ _LOGICAL_DATE_TEMPLATE = "{{ logical_date.in_timezone('Europe/Paris').date() }}"
 _RUN_ID_TEMPLATE = "{{ run_id }}"
 
 
+# Pointer to the latest complete marts dataset. Its content is `{"path": "<key>"}`.
+#
+# The files of a dataset can not be uploaded atomically, so a run directory is
+# incomplete while it is being exported. The pointer is written last, in a single
+# (atomic) upload : clients reading it never see a half-written dataset.
+#
+# It lives in a `0000-00-00` directory, next to the day directories (`2026-12-20`,
+# etc.) : `data/marts/` keeps containing nothing but date-like directories, and this
+# one sorts *before* all the others. Clients that list `data/marts/` and take the
+# last entries to find the latest days are therefore not affected by it.
+MARTS_LATEST_KEY = Path() / "data" / "marts" / "0000-00-00" / "latest.json"
+
+
 def get_key_for_raw_data(source_id: str) -> Path:
     return (
         Path() / "data" / "raw" / _LOGICAL_DATE_TEMPLATE / source_id / _RUN_ID_TEMPLATE

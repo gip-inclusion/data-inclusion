@@ -17,8 +17,14 @@ def export_dataset(to_s3_path: str):
     from airflow.providers.amazon.aws.hooks import s3
     from airflow.providers.postgres.hooks import postgres
 
+    from data_inclusion.pipeline.common.s3 import MARTS_LATEST_KEY
+
     pg_hook = postgres.PostgresHook(postgres_conn_id="pg")
     s3_hook = s3.S3Hook(aws_conn_id="s3")
+
+    # prepare all the files before uploading any of them,
+    # to keep the time during which the dataset is incomplete short
+    bytes_data_by_key = {}
 
     for version in ["v1"]:
         for resource in ["structures", "services"]:
@@ -33,12 +39,19 @@ def export_dataset(to_s3_path: str):
                     lambda x: json.dumps(x) if x is not None else None
                 )
 
-            print(f"Uploading data to bucket='{key}'")
-            s3_hook.load_bytes(
-                bytes_data=df.to_parquet(compression="gzip"),
-                key=str(key),
-                replace=True,
-            )
+            bytes_data_by_key[key] = df.to_parquet(compression="gzip")
+
+    for key, bytes_data in bytes_data_by_key.items():
+        print(f"Uploading data to bucket='{key}'")
+        s3_hook.load_bytes(bytes_data=bytes_data, key=str(key), replace=True)
+
+    # the dataset is complete : publish it
+    print(f"Pointing '{MARTS_LATEST_KEY}' to '{to_s3_path}'")
+    s3_hook.load_string(
+        string_data=json.dumps({"path": to_s3_path}),
+        key=str(MARTS_LATEST_KEY),
+        replace=True,
+    )
 
 
 @dag(
