@@ -2083,3 +2083,26 @@ def test_search_thematique_aliases_multi_word(api_client, q, services, expected_
 
     assert response.status_code == 200
     assert [item["service"]["id"] for item in response.json()["items"]] == expected_ids
+
+
+@pytest.mark.parametrize("endpoint", [SEARCH_SERVICES_ENDPOINT, SEARCH_ENDPOINT])
+@pytest.mark.parametrize(
+    ("lat", "lon", "status_code"),
+    [
+        pytest.param("50.633333", "3.066667", 200, id="valid"),
+        pytest.param("90", "180", 200, id="upper bounds"),
+        pytest.param("-90", "-180", 200, id="lower bounds"),
+        pytest.param("inf", "2.35", 422, id="infinite lat"),
+        pytest.param("48.85", "-inf", 422, id="infinite lon"),
+        pytest.param("1e999", "2.35", 422, id="overflowing lat"),
+        pytest.param("nan", "2.35", 422, id="lat is not a number"),
+        pytest.param("48.85", "nan", 422, id="lon is not a number"),
+        pytest.param("90.1", "2.35", 422, id="lat out of range"),
+        pytest.param("48.85", "-180.1", 422, id="lon out of range"),
+    ],
+)
+@pytest.mark.with_token
+def test_search_lat_lon_validation(api_client, endpoint, lat, lon, status_code):
+    response = api_client.get(endpoint.url, params={"lat": lat, "lon": lon})
+
+    assert response.status_code == status_code
