@@ -452,3 +452,28 @@ def test_widget_display_pagination(
     assert response.status_code == 200
     does_paginate = "di-pagination" in response.text
     assert does_paginate == expected_pagination
+
+
+@pytest.mark.parametrize(
+    ("code_commune", "status_code"),
+    [
+        pytest.param("59350", 200, id="valid"),
+        # the search form submits an empty value when no commune is selected
+        pytest.param("", 200, id="empty"),
+        pytest.param("abc", 422, id="too short"),
+        pytest.param("75056'", 422, id="too long"),
+        pytest.param("7505;", 422, id="invalid characters"),
+        pytest.param("99999", 422, id="unknown"),
+    ],
+)
+def test_widget_code_commune(
+    api_client,
+    auth_disabled,  # noqa: ARG001
+    code_commune,
+    status_code,
+):
+    response = api_client.get(
+        "/widget/",
+        params={"token": "test-token", "code_commune": code_commune},
+    )
+    assert response.status_code == status_code

@@ -197,7 +197,9 @@ def widget(
         fastapi.Query(description="Affiche ou masque les contrôles de pagination"),
     ] = True,
     code_commune: Annotated[
-        str | None,
+        v1.CodeCommune | None,
+        # the search form submits an empty value when no commune is selected
+        pydantic.BeforeValidator(lambda value: value or None),
         fastapi.Query(
             description="Code INSEE de la commune pour pré-filtrer les résultats"
         ),
