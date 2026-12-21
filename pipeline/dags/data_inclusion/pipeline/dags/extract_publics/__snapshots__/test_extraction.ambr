@@ -1,0 +1,315 @@
+# serializer version: 1
+# name: test_output_schema
+  '''
+  {
+    "$defs": {
+      "Profil": {
+        "additionalProperties": false,
+        "properties": {
+          "activite": {
+            "anyOf": [
+              {
+                "enum": [
+                  "etudiant"
+                ]
+              },
+              {
+                "enum": [
+                  "apprenti"
+                ]
+              },
+              {
+                "enum": [
+                  "alternant"
+                ]
+              },
+              {
+                "enum": [
+                  "actif"
+                ]
+              },
+              {
+                "enum": [
+                  "retraite"
+                ]
+              },
+              {
+                "enum": [
+                  "demandeur-emploi"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Activite"
+          },
+          "adherent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Adherent"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jeune"
+                ]
+              },
+              {
+                "enum": [
+                  "senior"
+                ]
+              },
+              {
+                "$ref": "#/$defs/TrancheAge"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Privilégier une tranche d'âge si possible\n\n{default: None}",
+            "title": "Age"
+          },
+          "aidant": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Aidant"
+          },
+          "allocation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minima-sociaux"
+                ],
+                "title": "Revenu de Solidarité Active"
+              },
+              {
+                "enum": [
+                  "aah"
+                ],
+                "title": "Allocation aux Adultes Handicapés"
+              },
+              {
+                "enum": [
+                  "ass"
+                ],
+                "title": "Allocation de Solidarité Spécifique"
+              },
+              {
+                "enum": [
+                  "rsa"
+                ],
+                "title": "Revenu de Solidarité Active"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Préciser les allocations si possibles,\nsinon indiquer simplement 'minima-sociaux'.\n\n\n{default: None}",
+            "title": "Allocation"
+          },
+          "autre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "À utiliser en dernier recours si aucun\nautre champ ne semble correspondre.\n\nMettre l'extrait concerné.\n\n\n{default: None}",
+            "title": "Autre"
+          },
+          "famille": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Famille"
+          },
+          "genre": {
+            "anyOf": [
+              {
+                "enum": [
+                  "homme"
+                ]
+              },
+              {
+                "enum": [
+                  "femme"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Genre"
+          },
+          "handicap": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Handicap"
+          },
+          "lieu_residence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "qpv"
+                ],
+                "title": "Quartier Prioritaire de la Ville"
+              },
+              {
+                "enum": [
+                  "zrr"
+                ],
+                "title": "Zone de Revitalisation Rurale"
+              },
+              {
+                "enum": [
+                  "sdf"
+                ],
+                "title": "Sans Domicile Fixe"
+              },
+              {
+                "description": "Lieu(x) de résidence",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Lieu Residence"
+          },
+          "malade": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Malade"
+          },
+          "precarite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Precarite"
+          },
+          "statut_administratif": {
+            "anyOf": [
+              {
+                "enum": [
+                  "etranger"
+                ]
+              },
+              {
+                "enum": [
+                  "demandeur-asile"
+                ]
+              },
+              {
+                "enum": [
+                  "refugie"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Statut Administratif"
+          }
+        },
+        "title": "Profil",
+        "type": "object"
+      },
+      "TrancheAge": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Âge maximum (inclusif)"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "{default: None}",
+            "title": "Âge minimum (inclusif)"
+          }
+        },
+        "title": "TrancheAge",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "profils": {
+        "description": "Liste vide si la description ne précise aucun profil",
+        "items": {
+          "$ref": "#/$defs/Profil"
+        },
+        "title": "Profils",
+        "type": "array"
+      }
+    },
+    "required": [
+      "profils"
+    ],
+    "title": "Extraction",
+    "type": "object"
+  }
+  '''
+# ---
