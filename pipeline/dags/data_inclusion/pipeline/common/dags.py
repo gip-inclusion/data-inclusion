@@ -13,7 +13,7 @@ def common_args(use_sentry: bool = False):
     default_args = {}
 
     if use_sentry:
-        default_args["on_failure_callback"] = sentry.init
+        default_args["on_failure_callback"] = sentry.report_task_failure
 
     return {
         "start_date": pendulum.datetime(2022, 1, 1, tz="Europe/Paris"),
