@@ -13,15 +13,16 @@ def before_send(event: Event, hint: Hint) -> Event:
         and event["exception"]["values"]
     ):
         exception_str = (
-            # Airflow wraps any exception under `AirflowException`, we want to get the
-            # original one. Thankfully the exception string is formatted as such:
-            # 'value': 'Process [...]\nname "SomeException" is not defined'
-            # We want to keep the last line of the exception string (the original exc
-            # object is not directly accessible unfortunately)
+            # Virtualenv tasks run in a subprocess: the original exception object is
+            # not accessible. Airflow raises an `AirflowException` instead, with the
+            # original exception message appended:
+            # 'value': 'Process returned non-zero exit status 1.\n<original message>'
+            # We keep the last line of that string.
             event["exception"]["values"][0].get("value", "exception").split("\n")[-1]
         )
-        dag = event["tags"].get("dag_id")
-        task = event["tags"].get("task_id")
+        tags = event.get("tags", {})
+        dag = tags.get("dag_id")
+        task = tags.get("task_id")
         if dag and task:
             exception_str = f"{dag=} {task=} : {exception_str}"
         event["exception"]["values"][0]["type"] = exception_str
@@ -40,6 +41,7 @@ def init(context: Context) -> None:
                 os.getenv("AIRFLOW__SENTRY__TRACES_SAMPLE_RATE", "0.1")
             ),
             before_send=before_send,
+            data_collection={"stack_frame_variables": {"mode": "denylist"}},
         )
 
     with sentry_sdk.new_scope() as scope:
