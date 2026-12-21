@@ -936,6 +936,7 @@ pytest==9.2.0
     #   -r dev/../airflow/requirements.in
     #   -r dev/requirements.in
     #   pytest-dotenv
+    #   syrupy
 pytest-dotenv==0.5.2
     # via -r dev/requirements.in
 python-daemon==3.1.2
@@ -1152,6 +1153,8 @@ svcs==26.2.0
     # via
     #   -c airflow/constraints.txt
     #   apache-airflow-core
+syrupy==7.0.4
+    # via -r dev/requirements.in
 tabulate==0.10.0
     # via
     #   -c airflow/constraints.txt

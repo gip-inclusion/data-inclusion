@@ -1,9 +1,12 @@
+import json
+
 import anthropic
 import pytest
 from anthropic.types import Message
 
 from data_inclusion.pipeline.dags.extract_publics.extraction import (
     EXEMPLES,
+    OUTPUT_SCHEMA,
     Extraction,
     Profil,
     Profiler,
@@ -17,20 +20,23 @@ def test_params():
     params = profiler.params(input="Beneficiaire du RSA ou + 30 ans")
 
     assert "temperature" not in params
-    assert params["output_config"]["format"]["type"] == "json_schema"
-    schema = params["output_config"]["format"]["schema"]
-    assert "profils" in schema["properties"]
-    # literal values must stay enforced by the api
-    assert schema["$defs"]["Profil"]["properties"]["genre"]["anyOf"] == [
-        {"type": "string", "enum": ["homme"]},
-        {"type": "string", "enum": ["femme"]},
-        {"type": "null"},
-    ]
+    assert params["output_config"]["format"] == {
+        "type": "json_schema",
+        "schema": OUTPUT_SCHEMA,
+    }
     assert [message["content"] for message in params["messages"]] == [
         "Description: Beneficiaire du RSA ou + 30 ans",
         "Lexique: {'RSA': 'Revenu de Solidarité Active'}",
         f"Exemple: {[EXEMPLES[r'\bou\b']]}",
     ]
+
+
+def test_output_schema(snapshot):
+    # literal values must stay enforced by the api
+    assert (
+        json.dumps(OUTPUT_SCHEMA, indent=2, ensure_ascii=False, sort_keys=True)
+        == snapshot
+    )
 
 
 @pytest.mark.parametrize(
