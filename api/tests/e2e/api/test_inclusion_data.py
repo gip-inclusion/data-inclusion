@@ -2,6 +2,7 @@ import json
 import operator
 from unittest.mock import ANY
 
+import httpx2
 import pytest
 from furl import furl
 
@@ -1121,7 +1122,7 @@ def test_retrieve_structure_and_notify_soliguide(api_client, app):
     )
 
     fake_soliguide_client = FakeSoliguideClient()
-    app.dependency_overrides[soliguide.SoliguideAPIClient] = lambda: (
+    app.dependency_overrides[soliguide.get_soliguide_client] = lambda: (
         fake_soliguide_client
     )
 
@@ -1154,7 +1155,7 @@ def test_retrieve_service_and_notify_soliguide(
     )
 
     fake_soliguide_client = FakeSoliguideClient()
-    app.dependency_overrides[soliguide.SoliguideAPIClient] = lambda: (
+    app.dependency_overrides[soliguide.get_soliguide_client] = lambda: (
         fake_soliguide_client
     )
 
@@ -2106,3 +2107,29 @@ def test_search_lat_lon_validation(api_client, endpoint, lat, lon, status_code):
     response = api_client.get(endpoint.url, params={"lat": lat, "lon": lon})
 
     assert response.status_code == status_code
+
+
+@pytest.mark.parametrize(
+    ("status_code", "content", "logged"),
+    [
+        (200, b'{"lieu_id": 42}', False),
+        (503, b"<html>Service Unavailable</html>", True),
+        (404, b'{"message": "not found"}', True),
+    ],
+)
+def test_soliguide_client_logs_errors(caplog, status_code, content, logged):
+    soliguide_client = soliguide.SoliguideAPIClient(
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(status_code=status_code, content=content)
+        )
+    )
+
+    soliguide_client.retrieve_place(place_id="place-id")
+
+    messages = [record.getMessage() for record in caplog.records]
+    if logged:
+        assert len(messages) == 1
+        assert str(status_code) in messages[0]
+        assert content.decode() in messages[0]
+    else:
+        assert messages == []
