@@ -109,6 +109,7 @@ FROM (
     ('shared_kitchen',                        'Cuisine partagée'),
     ('shower',                                'Douche'),
     ('social_accompaniment',                  'Accompagnement social'),
+    ('social_bond',                           'Lien social'),
     ('social_grocery_stores',                 'Épicerie Sociale et Solidaire'),
     ('solidarity_fridge',                     'Frigo solidaire'),
     ('solidarity_store',                      'Boutique solidaire'),

@@ -65,6 +65,7 @@ FROM (
     ('sexual_violence_support',               'accompagnement'),
     ('shared_kitchen',                        'aide-materielle'),
     ('social_accompaniment',                  'accompagnement'),
+    ('social_bond',                           'accompagnement'),
     ('social_grocery_stores',                 'aide-materielle'),
     ('solidarity_fridge',                     'aide-materielle'),
     ('solidarity_store',                      'aide-materielle'),

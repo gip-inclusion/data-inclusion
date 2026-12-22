@@ -97,6 +97,7 @@ FROM (
     ('social_accompaniment',                  'difficultes-administratives-ou-juridiques--accompagnement-pour-lacces-aux-droits'),
     ('social_accompaniment',                  'difficultes-administratives-ou-juridiques--accompagnement-aux-demarches-administratives'),
     ('social_accompaniment',                  'remobilisation--lien-social'),
+    ('social_bond',                           'remobilisation--lien-social'),
     ('social_grocery_stores',                 'equipement-et-alimentation--alimentation'),
     ('solidarity_fridge',                     'equipement-et-alimentation--alimentation'),
     ('solidarity_store',                      'equipement-et-alimentation--alimentation'),
