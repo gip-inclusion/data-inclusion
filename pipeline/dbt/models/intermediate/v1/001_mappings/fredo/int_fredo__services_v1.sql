@@ -78,7 +78,7 @@ final AS (
         'fredo--' || structures.id                                         AS "structure_id",
         UPPER(LEFT(services.value, 1)) || SUBSTRING(services.value FROM 2) AS "nom",
         structures.presentation_resume                                     AS "description",
-        'https://fredo.re/ad/' || SLUGIFY(structures.nom)                  AS "lien_source",
+        'https://fredo.re/ad' || structures.permalien                      AS "lien_source",
         CAST(structures.last_update AS DATE)                               AS "date_maj",
         mapping_type.type                                                  AS "type",
         thematiques.thematiques                                            AS "thematiques",

@@ -18,9 +18,6 @@ markdownify
 # phonenumbers
 phonenumbers
 
-# slugify
-python-slugify
-
 # score / model_validate
 data-inclusion-schema==1.0.11
 
