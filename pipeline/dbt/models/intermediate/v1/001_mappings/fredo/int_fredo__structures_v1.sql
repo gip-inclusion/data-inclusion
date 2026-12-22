@@ -26,20 +26,20 @@ reseaux_porteurs AS (
 
 final AS (
     SELECT
-        'fredo'                                           AS "source",
-        'fredo--' || structures.id                        AS "id",
-        'fredo--' || structures.id                        AS "adresse_id",
-        structures.nom                                    AS "nom",
-        CAST(structures.last_update AS DATE)              AS "date_maj",
-        'https://fredo.re/ad/' || SLUGIFY(structures.nom) AS "lien_source",
-        structures.siret                                  AS "siret",
-        telephones.value                                  AS "telephone",
-        emails.value                                      AS "courriel",
-        structures.lien_source                            AS "site_web",
-        structures.presentation_resume                    AS "description",
-        structures.horaires_ouverture                     AS "horaires_accueil",
-        NULL                                              AS "accessibilite_lieu",
-        reseaux_porteurs.reseaux_porteurs                 AS "reseaux_porteurs"
+        'fredo'                                       AS "source",
+        'fredo--' || structures.id                    AS "id",
+        'fredo--' || structures.id                    AS "adresse_id",
+        structures.nom                                AS "nom",
+        CAST(structures.last_update AS DATE)          AS "date_maj",
+        'https://fredo.re/ad' || structures.permalien AS "lien_source",
+        structures.siret                              AS "siret",
+        telephones.value                              AS "telephone",
+        emails.value                                  AS "courriel",
+        structures.lien_source                        AS "site_web",
+        structures.presentation_resume                AS "description",
+        structures.horaires_ouverture                 AS "horaires_accueil",
+        NULL                                          AS "accessibilite_lieu",
+        reseaux_porteurs.reseaux_porteurs             AS "reseaux_porteurs"
     FROM structures
     LEFT JOIN telephones ON structures.id = telephones.structure_id
     LEFT JOIN emails ON structures.id = emails.structure_id

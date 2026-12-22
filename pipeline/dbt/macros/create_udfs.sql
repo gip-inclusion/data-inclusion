@@ -25,7 +25,10 @@ DROP FUNCTION IF EXISTS processings.deduplicate;
 {{ udf__reseau_alpha_opening_hours() }}
 {{ udf__html_to_markdown() }}
 {{ udf__model_validate() }}
-{{ udf__slugify() }}
+{{ udf__html_unescape() }}
+-- slugify is not used anymore: this drops the function where it still exists.
+-- to remove once every database has run it.
+DROP FUNCTION IF EXISTS slugify;
 
 {% endset %}
 
