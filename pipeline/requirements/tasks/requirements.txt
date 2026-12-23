@@ -798,6 +798,8 @@ persistent==6.9
     # via
     #   btrees
     #   zope-index
+phonenumbers==9.0.46
+    # via -r tasks/requirements.in
 pluggy==1.7.0
     # via
     #   -c airflow/constraints.txt

@@ -1,5 +1,8 @@
 import pytest
-from format_phone_number import format_phone_number
+
+from data_inclusion.pipeline.dags.run_main_pipeline.format_phone_numbers import (
+    formatting,
+)
 
 
 @pytest.mark.parametrize(
@@ -76,9 +79,64 @@ from format_phone_number import format_phone_number
         pytest.param("06 87 27 31 15", "+33687273115", id="not-nouvelle-cal"),
     ],
 )
-def test_format_phone_number(phone_number: str, expected: str | None):
-    formatted = format_phone_number(phone_number)
-    assert formatted == expected
+def test_format_phone_number(phone_number: str | None, expected: str | None):
+    formatted = formatting.format_phone_number(value=phone_number)
+    assert formatted.telephone == expected
 
     # test idempotency
-    assert formatted == format_phone_number(formatted)
+    assert formatted == formatting.format_phone_number(value=formatted.telephone)
+
+
+@pytest.mark.parametrize(
+    ("phone_number", "expected"),
+    [
+        (None, False),
+        ("0687278992", True),
+        ("+33687278992", True),
+        ("07 56 78 90 12", True),
+        ("+33756789012", True),
+        ("0123456789", False),
+        ("+590690001234", True),
+        ("+594694201234", True),
+        ("+596696201234", True),
+        ("+262692123456", True),
+        ("+262639012345", True),
+        ("+687751234", True),
+        ("+68987123456", True),
+        ("+681821234", True),
+        ("+681721234", True),
+        ("+508551234", True),
+        ("+447911123456", False),
+        ("invalid", False),
+    ],
+)
+def test_is_french_mobile(phone_number: str | None, expected: bool):
+    formatted = formatting.format_phone_number(value=phone_number)
+    assert formatted.is_french_mobile is expected
+
+
+def test_format_phone_numbers():
+    assert formatting.format_phone_numbers(
+        values=["01 23 45 67 89", "06 87 27 89 92", "01 23 45 67", "0123456789"]
+    ) == [
+        {
+            "input_telephone": "01 23 45 67 89",
+            "telephone": "+33123456789",
+            "is_french_mobile": False,
+        },
+        {
+            "input_telephone": "06 87 27 89 92",
+            "telephone": "+33687278992",
+            "is_french_mobile": True,
+        },
+        {
+            "input_telephone": "01 23 45 67",
+            "telephone": None,
+            "is_french_mobile": False,
+        },
+        {
+            "input_telephone": "0123456789",
+            "telephone": "+33123456789",
+            "is_french_mobile": False,
+        },
+    ]

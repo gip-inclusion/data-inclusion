@@ -1,13 +1,4 @@
-{# !!! THIS FILE IS AUTO-GENERATED. DO NOT EDIT MANUALLY. !!! #}
-
-{% macro udf__format_phone_number() %}
-
-DROP FUNCTION IF EXISTS processings.format_phone_number;
-
-CREATE OR REPLACE FUNCTION processings.format_phone_number(phone TEXT)
-RETURNS TEXT
-AS $$
-
+import dataclasses
 import enum
 
 import phonenumbers
@@ -41,19 +32,26 @@ class Region(enum.Enum):
     NOUVELLE_CALEDONIE = "NC"
 
 
-def format_phone_number(value: str | None) -> str | None:
-    if value is None:
-        return None
+def _is_short_number(number: phonenumbers.PhoneNumber) -> bool:
+    return shortnumberinfo.is_possible_short_number(
+        number
+    ) and shortnumberinfo.is_valid_short_number(number)
 
+
+def _parse(value: str) -> phonenumbers.PhoneNumber | None:
+    """Return the valid number that the value stands for, if any."""
     # is_possible_number -> check shape and length, cheap
     # is_valid_number -> check ranges, expensive
 
     # short numbers (including emergency numbers) in France
     try:
-        parsed = phonenumbers.parse(value, region="FR")
-        if shortnumberinfo.is_possible_short_number(parsed):
-            if shortnumberinfo.is_valid_short_number(parsed):
-                return phonenumbers.normalize_digits_only(value)
+        parsed = phonenumbers.parse(
+            value,
+            region="FR",
+            keep_raw_input=True,  # required to format short numbers
+        )
+        if _is_short_number(number=parsed):
+            return parsed
     except phonenumbers.NumberParseException:
         pass
 
@@ -126,13 +124,72 @@ def format_phone_number(value: str | None) -> str | None:
 
         if phonenumbers.is_possible_number(parsed):
             if phonenumbers.is_valid_number(parsed):
-                return phonenumbers.format_number(
-                    parsed, phonenumbers.PhoneNumberFormat.E164
-                )
+                return parsed
+
+    return None
 
 
-return format_phone_number(phone)
+def _format(number: phonenumbers.PhoneNumber) -> str:
+    # short numbers have no international format: their digits, as given
+    if _is_short_number(number=number):
+        return phonenumbers.normalize_digits_only(number.raw_input)
 
-$$ LANGUAGE plpython3u;
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
-{% endmacro %}
+
+FRENCH_PHONE_REGIONS = {
+    "BL",
+    "FR",
+    "GF",
+    "GP",
+    "MF",
+    "MQ",
+    "NC",
+    "PF",
+    "PM",
+    "RE",
+    "WF",
+    "YT",
+}
+MOBILE_PHONE_TYPES = {
+    phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE,
+    phonenumbers.PhoneNumberType.MOBILE,
+}
+
+
+def _is_french_mobile(number: phonenumbers.PhoneNumber) -> bool:
+    return (
+        phonenumbers.is_valid_number(number)
+        and phonenumbers.region_code_for_number(number) in FRENCH_PHONE_REGIONS
+        and phonenumbers.number_type(number) in MOBILE_PHONE_TYPES
+    )
+
+
+@dataclasses.dataclass(frozen=True)
+class FormattedPhoneNumber:
+    # NULL when the value is rejected
+    telephone: str | None
+    is_french_mobile: bool
+
+
+def format_phone_number(value: str | None) -> FormattedPhoneNumber:
+    number = _parse(value=value) if value is not None else None
+
+    if number is None:
+        return FormattedPhoneNumber(telephone=None, is_french_mobile=False)
+
+    return FormattedPhoneNumber(
+        telephone=_format(number=number),
+        is_french_mobile=_is_french_mobile(number=number),
+    )
+
+
+def format_phone_numbers(values: list[str]) -> list[dict]:
+    """Return one row of the `int__telephones_v1` table per value."""
+    return [
+        {
+            "input_telephone": value,
+            **dataclasses.asdict(format_phone_number(value=value)),
+        }
+        for value in values
+    ]

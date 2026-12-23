@@ -8,6 +8,9 @@ from data_inclusion.pipeline.dags.rename_services import tasks
 from data_inclusion.pipeline.dags.run_main_pipeline.deduplicate import (
     tasks as deduplicate_tasks,
 )
+from data_inclusion.pipeline.dags.run_main_pipeline.format_phone_numbers import (
+    tasks as format_phone_numbers_tasks,
+)
 
 
 @task.python
@@ -144,11 +147,10 @@ def run_main_pipeline():
             exclude="int__urls_verifiees_v1",
         )
 
+        tasks.int__renommages_v1(incremental=True)
         chain(
-            [
-                tasks.int__renommages_v1(incremental=True),
-                dbt_build_enrichments,
-            ]
+            format_phone_numbers_tasks.int__telephones_v1(),
+            dbt_build_enrichments,
         )
 
     @task_group()

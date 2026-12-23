@@ -14,6 +14,9 @@ models:
       - name: contact_nom_prenom
       - name: courriel
       - name: telephone
+      - name: _is_telephone_mobile
+        description: |
+          Whether `telephone` is a French mobile. Not published: the marts use it for `_has_pii`.
       - name: rgpd_notice_was_objected_to
       - name: rgpd_notice_has_hardbounced
 
@@ -364,6 +367,14 @@ unit_tests:
           - {"id": "solo", "courriel": "solo@autre.net", "contact_nom_prenom": "Autre Personne", "telephone": "0123456789"}
           - {"id": "fredo_gate", "courriel": NULL, "contact_nom_prenom": "Autre Personne", "telephone": "0123456789"}
           - {"id": "tel", "courriel": NULL, "contact_nom_prenom": "Autre Personne", "telephone": "06606060"}
+          - {"id": "mobile", "courriel": NULL, "contact_nom_prenom": "Autre Personne", "telephone": "0687278992"}
+          - {"id": "mobile_objected", "courriel": "truc2@toto.at", "contact_nom_prenom": "Jean Valjean", "telephone": "0687278992"}
+          - {"id": "no_tel", "courriel": NULL, "contact_nom_prenom": "Autre Personne", "telephone": NULL}
+      - input: source('python_models', 'int__telephones_v1')
+        rows:
+          - {"input_telephone": "0123456789", "telephone": "+33123456789", "is_french_mobile": false}
+          - {"input_telephone": "06606060", "telephone": NULL, "is_french_mobile": false}
+          - {"input_telephone": "0687278992", "telephone": "+33687278992", "is_french_mobile": true}
       - input: ref('int__courriels_verifies_v1')
         rows:
           # note: values can't be NULL. has_hardbounced is set to true/false by brevo, and was_objected to is set to true/false by us.
@@ -373,13 +384,16 @@ unit_tests:
           - {"courriel": "solo@autre.net", "has_hardbounced": true, "was_objected_to": false}
     expect:
       rows:
-        - {id: foo, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL}  # objected to, hardbounce
-        - {id: foo, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL}  # objected to, hardbounce
-        - {id: bar, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL}  # objected to, no hardbounce
-        - {id: baz, courriel: truc3@toto.at, contact_nom_prenom: Jean Valjean, telephone: '+33123456789'} # not objected to, no hardbounce
-        - {id: solo, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789'} # hardbounce : only email is hidden
-        - {id: fredo_gate, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789'} # if email is NULL, we keep the phone number and the contact name
-        - {id: tel, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: NULL} # if phone number is not valid, we set it to NULL
+        - {id: foo, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL, _is_telephone_mobile: false}  # objected to, hardbounce
+        - {id: foo, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL, _is_telephone_mobile: false}  # objected to, hardbounce
+        - {id: bar, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL, _is_telephone_mobile: false}  # objected to, no hardbounce
+        - {id: baz, courriel: truc3@toto.at, contact_nom_prenom: Jean Valjean, telephone: '+33123456789', _is_telephone_mobile: false} # not objected to, no hardbounce
+        - {id: solo, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789', _is_telephone_mobile: false} # hardbounce : only email is hidden
+        - {id: fredo_gate, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33123456789', _is_telephone_mobile: false} # if email is NULL, we keep the phone number and the contact name
+        - {id: tel, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: NULL, _is_telephone_mobile: false} # if phone number is not valid, we set it to NULL
+        - {id: mobile, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: '+33687278992', _is_telephone_mobile: true} # mobile
+        - {id: mobile_objected, courriel: NULL, contact_nom_prenom: NULL, telephone: NULL, _is_telephone_mobile: false} # objected to: the mobile is not published, so not flagged
+        - {id: no_tel, courriel: NULL, contact_nom_prenom: Autre Personne, telephone: NULL, _is_telephone_mobile: false} # no phone number
 
   - name: test_urls_verifiees_v1
     model: int__urls_verifiees_v1

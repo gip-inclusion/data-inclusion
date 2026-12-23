@@ -5,6 +5,21 @@ sources:
     schema: public_intermediate
     tables:
       - name: int__renommages_v1
+      - name: int__telephones_v1
+        description: |
+          Phone numbers of the structures and contacts, formatted.
+          Written by the `int__telephones_v1` airflow task and replaced on every run.
+          Read by `int__contacts_v1` and `int__structures_v1`, built after the task.
+          It has no data tests: the task builds its rows from distinct values.
+        columns:
+          - name: input_telephone
+            description: The value given by the provider. Unique and not null.
+          - name: telephone
+            description: |
+              The number in E.164 format, or its digits for a short number.
+              NULL when the value is rejected.
+          - name: is_french_mobile
+            description: Whether `telephone` is a French mobile. FALSE when it is NULL.
       - name: int__resultats_urls_v1
         description: |
           Links of the structures and services, with the result of their last check.

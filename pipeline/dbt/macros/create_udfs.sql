@@ -17,8 +17,10 @@ CREATE SCHEMA IF NOT EXISTS processings;
 -- to remove once every database has run it.
 DROP FUNCTION IF EXISTS processings.deduplicate;
 {{ udf__geocode() }}
-{{ udf__format_phone_number() }}
-{{ udf__is_french_mobile_phone_number() }}
+-- the phone numbers left postgres: this drops the functions where they still exist.
+-- to remove once every database has run it.
+DROP FUNCTION IF EXISTS processings.format_phone_number;
+DROP FUNCTION IF EXISTS processings.is_french_mobile_phone_number;
 {{ udf__score() }}
 {{ udf__soliguide_opening_hours() }}
 {{ udf__france_travail_opening_hours() }}

@@ -35,6 +35,7 @@ final AS (
                 from=ref('int__structures_v1'),
                 except=[
                     'adresse_id',
+                    '_is_telephone_mobile',
                 ]
             )
         }},
@@ -42,7 +43,7 @@ final AS (
         COALESCE(adresses._has_valid_address, FALSE)                         AS "_has_valid_address",
         (
             courriels_personnels.courriel IS NOT NULL
-            OR processings.is_french_mobile_phone_number(structures.telephone)
+            OR structures._is_telephone_mobile
         )                                                                    AS "_has_pii",
         structures.source NOT IN ('soliguide', 'agefiph')                    AS "_in_opendata",
         erreurs.id IS NULL                                                   AS "_is_valid",

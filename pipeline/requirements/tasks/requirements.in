@@ -12,6 +12,7 @@ mlflow-skinny[genai]>=3.12
 openai
 openpyxl
 pandas
+phonenumbers
 polars
 pyarrow
 pyarrow

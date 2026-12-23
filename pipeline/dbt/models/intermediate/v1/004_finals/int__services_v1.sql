@@ -79,6 +79,7 @@ SELECT
     contacts.contact_nom_prenom          AS "contact_nom_prenom",
     contacts.courriel                    AS "courriel",
     contacts.telephone                   AS "telephone",
+    contacts._is_telephone_mobile        AS "_is_telephone_mobile",
     CASE
         WHEN renommages.output IS NOT NULL THEN renommages.output
         WHEN LENGTH(services.nom) <= 150 THEN services.nom

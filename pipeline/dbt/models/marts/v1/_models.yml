@@ -303,3 +303,71 @@ models:
         data_type: text
         constraints:
           - type: not_null
+
+unit_tests:
+  - name: test_structures_has_pii_v1
+    model: marts__structures_v1
+    # `star` reads the columns from the database: it cannot be used on a mocked input
+    overrides:
+      macros:
+        dbt_utils.star: structures.id
+    given:
+      # in sql: the model has array columns, which cannot be mocked from plain rows
+      - input: ref('int__structures_v1')
+        format: sql
+        rows: |
+          SELECT 'mobile' AS id, 'dora' AS source, NULL AS adresse_id, 'contact@structure.fr' AS courriel, TRUE AS _is_telephone_mobile
+          UNION ALL
+          SELECT 'courriel-personnel' AS id, 'dora' AS source, NULL AS adresse_id, 'jean.valjean@example.fr' AS courriel, FALSE AS _is_telephone_mobile
+          UNION ALL
+          SELECT 'neither' AS id, 'dora' AS source, NULL AS adresse_id, 'contact@structure.fr' AS courriel, FALSE AS _is_telephone_mobile
+      - input: ref('int__courriels_personnels_v1')
+        rows:
+          - {courriel: jean.valjean@example.fr}
+      - input: ref('int__doublons_structures_v1')
+        rows: []
+      - input: ref('int__erreurs_validation_v1')
+        rows: []
+      - input: ref('int__sirets_v1')
+        rows: []
+      - input: ref('int__adresses_v1')
+        rows: []
+    expect:
+      rows:
+        - {id: mobile, _has_pii: true}
+        - {id: courriel-personnel, _has_pii: true}
+        - {id: neither, _has_pii: false}
+
+  - name: test_services_has_pii_v1
+    model: marts__services_v1
+    # `star` reads the columns from the database: it cannot be used on a mocked input
+    overrides:
+      macros:
+        dbt_utils.star: services.id
+    given:
+      # in sql: the model has array columns, which cannot be mocked from plain rows
+      - input: ref('int__services_v1')
+        format: sql
+        rows: |
+          SELECT 'mobile' AS id, 'dora' AS source, NULL AS adresse_id, TRUE AS _is_contact_public, NULL AS contact_nom_prenom, NULL AS telephone, 'contact@structure.fr' AS courriel, TRUE AS _is_telephone_mobile
+          UNION ALL
+          SELECT 'courriel-personnel' AS id, 'dora' AS source, NULL AS adresse_id, TRUE AS _is_contact_public, NULL AS contact_nom_prenom, NULL AS telephone, 'jean.valjean@example.fr' AS courriel, FALSE AS _is_telephone_mobile
+          UNION ALL
+          SELECT 'neither' AS id, 'dora' AS source, NULL AS adresse_id, TRUE AS _is_contact_public, NULL AS contact_nom_prenom, NULL AS telephone, 'contact@structure.fr' AS courriel, FALSE AS _is_telephone_mobile
+          UNION ALL
+          SELECT 'no-contact' AS id, 'dora' AS source, NULL AS adresse_id, TRUE AS _is_contact_public, NULL AS contact_nom_prenom, NULL AS telephone, NULL AS courriel, NULL AS _is_telephone_mobile
+      - input: ref('int__courriels_personnels_v1')
+        rows:
+          - {courriel: jean.valjean@example.fr}
+      - input: ref('int__criteres_qualite_v1')
+        rows: []
+      - input: ref('int__erreurs_validation_v1')
+        rows: []
+      - input: ref('int__adresses_v1')
+        rows: []
+    expect:
+      rows:
+        - {id: mobile, _has_pii: true}
+        - {id: courriel-personnel, _has_pii: true}
+        - {id: neither, _has_pii: false}
+        - {id: no-contact, _has_pii: false}

@@ -42,6 +42,7 @@ final AS (
                     'contact_nom_prenom',
                     'courriel',
                     'telephone',
+                    '_is_telephone_mobile',
                 ]
             )
         }},
@@ -61,7 +62,7 @@ final AS (
         COALESCE(adresses._has_valid_address, FALSE)    AS "_has_valid_address",
         (
             courriels_personnels.courriel IS NOT NULL
-            OR processings.is_french_mobile_phone_number(services.telephone)
+            OR COALESCE(services._is_telephone_mobile, FALSE)
         )                                               AS "_has_pii",
         services.source NOT IN ('soliguide', 'agefiph') AS "_in_opendata",
         erreurs.id IS NULL                              AS "_is_valid"

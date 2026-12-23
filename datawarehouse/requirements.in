@@ -15,9 +15,6 @@ requests
 # html_to_markdown
 markdownify
 
-# phonenumbers
-phonenumbers
-
 # score / model_validate
 data-inclusion-schema==1.0.11
 
