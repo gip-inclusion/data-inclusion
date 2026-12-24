@@ -33,9 +33,6 @@ def import_data():
         "types",
     }
     CHUNK_SIZE = 10_000
-    # postgres accepts at most 65535 bind parameters per statement,
-    # and each chunk is sent as a single multi-row insert
-    MAX_PARAMETERS = 65_535
 
     def to_python_list(value):
         if hasattr(value, "tolist"):
@@ -88,7 +85,6 @@ def import_data():
                 continue
 
             total_rows = 0
-            chunk_size = min(CHUNK_SIZE, MAX_PARAMETERS // len(df.columns))
             with engine.begin() as conn:
                 conn.execute(
                     sqla.text(
@@ -96,8 +92,18 @@ def import_data():
                         f" {table_name}_id_idx ON {table_name} (id)"
                     )
                 )
-                for start in range(0, len(df), chunk_size):
-                    chunk = df.iloc[start : start + chunk_size].copy()
+                # The table is the one of the warehouse, not the one pandas infers
+                # from the dataframe: psycopg 3 casts each parameter to the type
+                # of its column, and e.g. a varchar is refused by a uuid column.
+                target = sqla.Table(table_name, sqla.MetaData(), autoload_with=conn)
+                statement = (
+                    insert(target)
+                    .on_conflict_do_nothing(index_elements=["id"])
+                    # without it, the count of inserted rows is -1
+                    .execution_options(preserve_rowcount=True)
+                )
+                for start in range(0, len(df), CHUNK_SIZE):
+                    chunk = df.iloc[start : start + CHUNK_SIZE].copy()
                     for col in chunk.columns:
                         if col in ARRAY_COLUMNS:
                             chunk[col] = chunk[col].map(to_python_list)
@@ -106,14 +112,13 @@ def import_data():
                         con=conn,
                         if_exists="append",
                         index=False,
-                        # TODO: pass the rows as the second argument of `execute`
-                        # rather than to `values`: one row of parameters per
-                        # statement, so the parameters limit no longer applies
+                        # The rows are the parameters of a single row statement,
+                        # rather than the values of a multi-row one: postgres
+                        # accepts at most 65535 parameters per statement.
                         method=lambda table, conn, keys, iterator: (
                             conn.execute(
-                                insert(table.table)
-                                .values([dict(zip(keys, row)) for row in iterator])
-                                .on_conflict_do_nothing(index_elements=["id"])
+                                statement,
+                                [dict(zip(keys, row)) for row in iterator],
                             ).rowcount
                         ),
                     )
