@@ -60,7 +60,7 @@ x-airflow-common:
 
 services:
   airflow-db:
-    image: postgres:18@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     restart: always
     healthcheck:
       test: pg_isready
@@ -164,7 +164,7 @@ services:
       - letsencrypt-data:/letsencrypt
 
   mlflow-db:
-    image: postgres:18@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     restart: no
     healthcheck:
       test: pg_isready
