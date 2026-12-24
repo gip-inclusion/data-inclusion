@@ -15,6 +15,19 @@ SUBPROCESS_FAILURE_PREFIX = "Process returned non-zero exit status"
 # failure of a task killed or timed out: airflow gives no exception object
 NO_EXCEPTION = "task failed without an exception"
 
+# Sentry drops the events that are too large (1 MB), without any error on our side.
+# The sdk does not truncate messages, and some are huge: sqlalchemy errors hold
+# the whole statement, e.g. several MB for a multi-row insert.
+MAX_MESSAGE_LENGTH = 8_000
+TRUNCATED_SUFFIX = "... (truncated)"
+
+
+def truncate(message: str) -> str:
+    """Keep the start of a message: the kind of error, before its details."""
+    if len(message) <= MAX_MESSAGE_LENGTH:
+        return message
+    return message[: MAX_MESSAGE_LENGTH - len(TRUNCATED_SUFFIX)] + TRUNCATED_SUFFIX
+
 
 def raised_exception(event: Event) -> dict | None:
     """The exception raised by the task: the last one of the chain, if any."""
@@ -40,6 +53,18 @@ def clean_subprocess_message(event: Event, hint: Hint) -> Event:
     # a virtualenv task can fail otherwise, e.g. before the subprocess starts
     if value.startswith(SUBPROCESS_FAILURE_PREFIX):
         exception["value"] = value.split("\n", 1)[-1]
+    return event
+
+
+def truncate_messages(event: Event, hint: Hint) -> Event:
+    """Event processor keeping the event small enough to be accepted by sentry.
+
+    All the exceptions of the chain are truncated: a cause can be as large as
+    the exception raised by the task.
+    """
+    for exception in event.get("exception", {}).get("values") or []:
+        if isinstance(exception.get("value"), str):
+            exception["value"] = truncate(message=exception["value"])
     return event
 
 
@@ -116,6 +141,7 @@ def report_task_failure(context: Context) -> None:
         # sdk, and leave the events captured elsewhere untouched.
         if isinstance(context.get("task"), PythonVirtualenvOperator):
             scope.add_event_processor(clean_subprocess_message)
+        scope.add_event_processor(truncate_messages)
         scope.add_event_processor(
             functools.partial(rename_event, dag_id=dag_id, task_id=task_id)
         )
@@ -136,7 +162,7 @@ def report_task_failure(context: Context) -> None:
             sentry_sdk.capture_exception(exception)
         else:
             # reported as a message: airflow gives nothing, or a string at best
-            reason = exception or NO_EXCEPTION
+            reason = truncate(message=str(exception or NO_EXCEPTION))
             sentry_sdk.capture_message(
                 issue_title(dag_id=dag_id, task_id=task_id, description=reason),
                 level="error",

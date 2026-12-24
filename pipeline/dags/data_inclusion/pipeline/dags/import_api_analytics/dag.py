@@ -33,6 +33,9 @@ def import_data():
         "types",
     }
     CHUNK_SIZE = 10_000
+    # postgres accepts at most 65535 bind parameters per statement,
+    # and each chunk is sent as a single multi-row insert
+    MAX_PARAMETERS = 65_535
 
     def to_python_list(value):
         if hasattr(value, "tolist"):
@@ -85,6 +88,7 @@ def import_data():
                 continue
 
             total_rows = 0
+            chunk_size = min(CHUNK_SIZE, MAX_PARAMETERS // len(df.columns))
             with engine.begin() as conn:
                 conn.execute(
                     sqla.text(
@@ -92,8 +96,8 @@ def import_data():
                         f" {table_name}_id_idx ON {table_name} (id)"
                     )
                 )
-                for start in range(0, len(df), CHUNK_SIZE):
-                    chunk = df.iloc[start : start + CHUNK_SIZE].copy()
+                for start in range(0, len(df), chunk_size):
+                    chunk = df.iloc[start : start + chunk_size].copy()
                     for col in chunk.columns:
                         if col in ARRAY_COLUMNS:
                             chunk[col] = chunk[col].map(to_python_list)
@@ -102,6 +106,9 @@ def import_data():
                         con=conn,
                         if_exists="append",
                         index=False,
+                        # TODO: pass the rows as the second argument of `execute`
+                        # rather than to `values`: one row of parameters per
+                        # statement, so the parameters limit no longer applies
                         method=lambda table, conn, keys, iterator: (
                             conn.execute(
                                 insert(table.table)

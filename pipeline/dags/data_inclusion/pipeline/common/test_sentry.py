@@ -1,4 +1,5 @@
 import copy
+import json
 from types import SimpleNamespace
 from typing import cast
 
@@ -112,6 +113,46 @@ def test_clean_subprocess_message_keeps_other_events(event):
     assert sentry.clean_subprocess_message(event=event, hint={}) == expected
 
 
+def test_truncate_messages_truncates_all_the_exceptions_of_a_chain():
+    huge = "some error " + "x" * sentry.MAX_MESSAGE_LENGTH
+
+    event = sentry.truncate_messages(
+        event=make_event(
+            exceptions=[
+                {"type": "KeyError", "value": huge},
+                {"type": "ValueError", "value": huge},
+            ]
+        ),
+        hint={},
+    )
+
+    for exception in event["exception"]["values"]:
+        assert len(exception["value"]) == sentry.MAX_MESSAGE_LENGTH
+        assert exception["value"].startswith("some error xxx")
+        assert exception["value"].endswith("... (truncated)")
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        pytest.param(
+            make_event(
+                exceptions=[
+                    {"type": "ValueError", "value": "x" * sentry.MAX_MESSAGE_LENGTH}
+                ]
+            ),
+            id="message at the limit",
+        ),
+        pytest.param(make_event(exceptions=[{"type": "ValueError"}]), id="no message"),
+        pytest.param({"message": "hello"}, id="no exception"),
+    ],
+)
+def test_truncate_messages_keeps_other_events(event):
+    expected = copy.deepcopy(event)
+
+    assert sentry.truncate_messages(event=event, hint={}) == expected
+
+
 def test_rename_event_names_the_last_exception_of_a_chain():
     event = rename_event(
         event=make_event(
@@ -191,6 +232,27 @@ def test_report_task_failure_reports_a_virtualenv_failure(sent_events):
     [exception] = event["exception"]["values"]
     assert exception["type"] == "some_dag.some_task : AirflowException"
     assert exception["value"] == "first line\nsecond line"
+
+
+def test_report_task_failure_truncates_a_huge_virtualenv_failure(sent_events):
+    # e.g. a sqlalchemy error, holding the whole statement of a multi-row insert
+    statement = "[SQL: INSERT INTO some_table VALUES " + "(%s, %s), " * 500_000
+    sentry.report_task_failure(
+        context=make_context(
+            exception=AirflowException(
+                "Process returned non-zero exit status 1.\n"
+                f"(psycopg.OperationalError) some error\n{statement}"
+            ),
+            task=PythonVirtualenvOperator(task_id="t", python_callable=some_callable),
+        )
+    )
+
+    [event] = sent_events
+    [exception] = event["exception"]["values"]
+    assert exception["type"] == "some_dag.some_task : AirflowException"
+    assert exception["value"].startswith("(psycopg.OperationalError) some error\n")
+    assert len(exception["value"]) == sentry.MAX_MESSAGE_LENGTH
+    assert len(json.dumps(event)) < 100_000
 
 
 def test_report_task_failure_keeps_the_message_of_other_tasks(sent_events):
