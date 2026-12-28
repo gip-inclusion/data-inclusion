@@ -1,5 +1,7 @@
+import json
 from datetime import datetime
 
+import fsspec
 import polars as pl
 import pytest
 
@@ -118,3 +120,37 @@ def test_prepare_load_services(service_data, expected_empty):
     )
     assert not structures_df.is_empty()
     assert services_df.is_empty() is expected_empty
+
+
+@pytest.fixture
+def bucket_path(tmp_path):
+    """A local directory laid out like the datalake bucket, with 2 runs."""
+    bucket_path = tmp_path / "bucket"
+    for run in [
+        "2026-12-20/scheduled__2026-12-20T14:00:00+00:00",
+        "2026-12-20/scheduled__2026-12-20T19:00:00+00:00",
+    ]:
+        for filename in ["structures.parquet", "services.parquet"]:
+            path = bucket_path / "data" / "marts" / run / "v1" / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    return bucket_path
+
+
+def test_get_latest_dataset(bucket_path):
+    # the pointer wins, even though a more recent run exists
+    run = "data/marts/2026-12-20/scheduled__2026-12-20T14:00:00+00:00"
+    pointer_path = bucket_path / commands.LATEST_KEY
+    pointer_path.parent.mkdir()
+    pointer_path.write_text(json.dumps({"path": run}))
+
+    assert commands.get_latest_dataset(
+        fs=fsspec.filesystem("file"), bucket_name=str(bucket_path)
+    ) == str(bucket_path / run / "v1")
+
+
+def test_get_latest_dataset_without_pointer(bucket_path):
+    with pytest.raises(FileNotFoundError):
+        commands.get_latest_dataset(
+            fs=fsspec.filesystem("file"), bucket_name=str(bucket_path)
+        )

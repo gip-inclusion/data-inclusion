@@ -2,6 +2,7 @@ import json
 import logging
 from pathlib import Path
 
+import fsspec
 import numpy as np
 import polars as pl
 import sqlalchemy as sqla
@@ -17,6 +18,28 @@ from data_inclusion.api.valideur import services
 from data_inclusion.schema import v1
 
 logger = logging.getLogger(__name__)
+
+# Pointer to the latest complete dataset, written by the pipeline once all the
+# files of a run have been uploaded. Its content is `{"path": "<key>"}`.
+#
+# It lives in a `0000-00-00` directory, next to the day directories (`2026-12-20`,
+# etc.) : `data/marts/` keeps containing nothing but date-like directories, and this
+# one sorts *before* all the others, so that clients listing the days are not affected.
+LATEST_KEY = "data/marts/0000-00-00/latest.json"
+
+
+def get_latest_dataset(fs: fsspec.AbstractFileSystem, bucket_name: str) -> str:
+    """Return the path to the latest complete dataset.
+
+    Datasets are laid out as `<bucket_name>/data/marts/<day>/<run>/v1/<file>`.
+
+    The pipeline uploads the files of a run one after the other, so the latest
+    run is incomplete while it is being exported. The pipeline therefore
+    publishes a pointer to the latest complete run, which is read here.
+    """
+    pointer = json.loads(fs.cat_file(f"{bucket_name}/{LATEST_KEY}"))
+
+    return f"{bucket_name}/{pointer['path']}/v1"
 
 
 def prepare_load(

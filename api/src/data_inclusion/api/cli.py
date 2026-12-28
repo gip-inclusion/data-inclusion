@@ -21,7 +21,7 @@ from data_inclusion.api.analytics.models import ANALYTICS_EVENTS_TABLES
 from data_inclusion.api.config import settings
 from data_inclusion.api.core import db
 from data_inclusion.api.decoupage_administratif.commands import import_communes
-from data_inclusion.api.inclusion_data.commands import load
+from data_inclusion.api.inclusion_data.commands import get_latest_dataset, load
 from data_inclusion.api.inclusion_schema.commands import seed
 
 logger = logging.getLogger(__name__)
@@ -114,10 +114,11 @@ def get_path(value: str | None) -> Path:
     )
 
     if value is None:
-        value = str(Path(settings.DATALAKE_BUCKET_NAME) / "data" / "marts")
-        value = sorted(s3fs_client.ls(value))[-1]  # latest day
-        value = sorted(s3fs_client.ls(value))[-1]  # latest run
-        value = str(Path(value) / "v1")
+        # the pipeline publishes a pointer to its latest dataset, several times a day
+        value = get_latest_dataset(
+            fs=s3fs_client,
+            bucket_name=settings.DATALAKE_BUCKET_NAME,
+        )
 
         logger.info(f"Using {value}")
 
