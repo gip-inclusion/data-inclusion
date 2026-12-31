@@ -17,13 +17,13 @@ dependencies = [
     "cryptography>=51.0.1",
     "data-inclusion-schema==1.0.13",
     "defusedxml>=0.7.1",  # protects openpyxl against malicious xml
-    "fastapi>=0.168.3",
+    "fastapi>=0.169.1",
     "furl>=2.1.4",
     "geoalchemy2>=0.17.1",
     "geopandas>=1.2.1",
     "gunicorn>=23.0.0",
     "h11>=0.16.0",
-    "httpx2>=2.18.1",
+    "httpx2>=2.18.2",
     "jinja2>=3.1.6",
     "numpy>=2.5.5",
     "openpyxl>=3.1.5",
@@ -35,7 +35,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
     "pyjwt>=2.10.1",
-    "python-dotenv>=1.1.0",
+    "python-dotenv>=1.2.5",
     "python-multipart>=0.0.37",
     "pytz>=2025.2",
     "requests>=2.32.3",
@@ -49,7 +49,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "djlint>=1.54.9",
+    "djlint>=1.54.20",
     "fastapi-debug-toolbar>=0.6.3",
     "pre-commit>=4.2.0",
     "ruff>=0.17.8",
